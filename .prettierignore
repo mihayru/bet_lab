@@ -1,0 +1,10 @@
+node_modules
+.next
+coverage
+playwright-report
+test-results
+allure-results
+allure-report
+package-lock.json
+*.db
+*.db-journal

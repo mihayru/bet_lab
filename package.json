@@ -1,0 +1,29 @@
+{
+  "name": "betting-qa-framework",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BetLab mini-sportsbook and its Playwright + Zod test framework",
+  "workspaces": [
+    "app",
+    "autotests"
+  ],
+  "engines": {
+    "node": ">=20.18"
+  },
+  "scripts": {
+    "prepare": "husky",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "npm run lint --workspaces",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "app:dev": "npm run dev:test -w app",
+    "app:serve": "npm run serve:test -w app",
+    "test:api": "npm run test:api -w autotests",
+    "test:ui": "npm run test:ui -w autotests"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7",
+    "lint-staged": "^16.2.0",
+    "prettier": "^3.6.2"
+  }
+}

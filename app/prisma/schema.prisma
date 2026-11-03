@@ -1,0 +1,109 @@
+// SQLite has no native enums, so status-like columns are strings.
+// Allowed values live in src/domain/**/types.ts. Money is stored in integer cents.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  realBalance  Int      @default(0)
+  bonusBalance Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  bets    Bet[]
+  bonuses Bonus[]
+}
+
+model Bonus {
+  id               Int       @id @default(autoincrement())
+  userId           String
+  type             String    @default("WELCOME")
+  // AVAILABLE | ACTIVE | COMPLETED | FORFEITED | EXPIRED
+  status           String
+  amount           Int
+  wagerMultiplier  Int       @default(5)
+  wagerRequirement Int
+  wagerProgress    Int       @default(0)
+  activatedAt      DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime  @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bets Bet[]
+
+  @@index([userId, status])
+}
+
+model Event {
+  id       Int      @id @default(autoincrement())
+  league   String
+  homeTeam String
+  awayTeam String
+  startsAt DateTime
+  // OPEN | SETTLED
+  status   String   @default("OPEN")
+  // HOME | DRAW | AWAY | VOID
+  result   String?
+
+  selections Selection[]
+}
+
+model Selection {
+  id      Int    @id @default(autoincrement())
+  eventId Int
+  // HOME | DRAW | AWAY
+  outcome String
+  odds    Float
+  // PENDING | WON | LOST | VOID
+  result  String @default("PENDING")
+
+  event Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  legs  BetLeg[]
+
+  @@unique([eventId, outcome])
+}
+
+model Bet {
+  id              Int       @id @default(autoincrement())
+  userId          String
+  // SINGLE | MULTI
+  type            String
+  stake           Int
+  stakeReal       Int
+  stakeBonus      Int
+  totalOdds       Float
+  potentialPayout Int
+  // OPEN | WON | LOST | VOID | CASHED_OUT
+  status          String    @default("OPEN")
+  payout          Int?
+  // Bonus that was active when the bet was placed: wager progress and bonus-funded payouts go here.
+  bonusId         Int?
+  createdAt       DateTime  @default(now())
+  settledAt       DateTime?
+
+  user  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bonus Bonus?   @relation(fields: [bonusId], references: [id], onDelete: SetNull)
+  legs  BetLeg[]
+
+  @@index([userId, status, createdAt])
+}
+
+model BetLeg {
+  id          Int    @id @default(autoincrement())
+  betId       Int
+  selectionId Int
+  odds        Float
+  // PENDING | WON | LOST | VOID
+  result      String @default("PENDING")
+
+  bet       Bet       @relation(fields: [betId], references: [id], onDelete: Cascade)
+  selection Selection @relation(fields: [selectionId], references: [id], onDelete: Cascade)
+}
