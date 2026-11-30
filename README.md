@@ -3,15 +3,15 @@
 [![CI](https://github.com/mihayru/bet_lab/actions/workflows/ci.yml/badge.svg)](https://github.com/mihayru/bet_lab/actions/workflows/ci.yml)
 [![Allure Report](https://img.shields.io/badge/Allure-report-orange)](https://mihayru.github.io/bet_lab/)
 
-Мини-букмекер **BetLab** и тестовый фреймворк для него в одном монорепозитории.
-Приложение маленькое, но в нём есть доменная логика, где ошибка стоит денег: порядок списания real → bonus, вейджер, расчёт ставок, лимиты, пагинация истории.
-В приложение заложены баги, которые включаются флагом `BUGGY=true`, и для каждого бага есть тест, который его ловит.
+**BetLab**, a mini sportsbook, and its test framework in one monorepo.
+The app is small, but it has domain logic where a mistake costs money: real → bonus debit order, wagering, bet settlement, limits, history pagination.
+The app has seeded bugs that are turned on with the `BUGGY=true` flag, and every bug has a test that catches it.
 
-> Статус: черновик. Готовы приложение (auth, кошелёк, бонус, события, single-ставки, расчёт, история), тестовый API, база фреймворка и первые API-тесты. План — в разделе [Roadmap](#roadmap).
+> Status: draft. Done so far: the app (auth, wallet, bonus, events, single bets, settlement, history), the test API, the framework core and the first API tests. The plan is in the [Roadmap](#roadmap) section.
 
-## Быстрый старт
+## Quick start
 
-Нужен Node.js 20.18+.
+Requires Node.js 20.18+ (22.18+ to generate the Allure report).
 
 ```bash
 npm install
@@ -19,115 +19,115 @@ npx playwright install chromium
 npm run test:api
 ```
 
-`test:api` сам создаёт тестовую базу, собирает и запускает приложение в test-режиме (Playwright `webServer`), а потом прогоняет тесты.
-Если приложение уже запущено на `:3000` (например, через `npm run app:dev`), Playwright использует его.
+`test:api` creates the test database, builds and starts the app in test mode (Playwright `webServer`), and then runs the tests.
+If the app is already running on `:3000` (for example, via `npm run app:dev`), Playwright reuses it.
 
-Посмотреть приложение руками: `npm run app:dev` → http://localhost:3000, демо-игрок `demo@betlab.dev` / `Password1`.
+To try the app by hand: `npm run app:dev` → http://localhost:3000, demo player `demo@betlab.dev` / `Password1`.
 
-## Структура
+## Structure
 
 ```
 ├── app/                         # BetLab: Next.js 15 + Prisma 6 + SQLite
-│   ├── prisma/                  # схема и сиды
+│   ├── prisma/                  # schema and seeds
 │   └── src/
-│       ├── app/                 # страницы и API-роуты (/api/*, /api/test/*)
-│       ├── domain/<feature>/    # доменная логика: чистые функции + *.service.ts
-│       └── lib/                 # конверт ответа, ошибки, деньги, флаги багов
+│       ├── app/                 # pages and API routes (/api/*, /api/test/*)
+│       ├── domain/<feature>/    # domain logic: pure functions + *.service.ts
+│       └── lib/                 # response envelope, errors, money, bug flags
 ├── autotests/
 │   ├── src/
-│   │   ├── base/                # HttpClientBase, ApiResponse (Zod-конверт), BasePage
-│   │   ├── configs/             # env (валидируется Zod), global setup
+│   │   ├── base/                # HttpClientBase, ApiResponse (Zod envelope), BasePage
+│   │   ├── configs/             # env (validated with Zod), global setup
 │   │   ├── features/<feature>/  # clients/, models/, services/, index.ts
 │   │   ├── fixtures/            # clients, services → test / expect
 │   │   ├── page-object/         # pages/, components/
-│   │   ├── shared/              # enums, общие Zod-схемы
-│   │   └── utils/               # генераторы данных, @step / @assertion, логгер
+│   │   ├── shared/              # enums, shared Zod schemas
+│   │   └── utils/               # data generators, @step / @assertion, logger
 │   ├── tests/api/<feature>/*.api.spec.ts
 │   ├── tests/ui/<feature>/*.ui.spec.ts
-│   └── playwright.config.ts     # проекты: api, desktop, mobile
-├── docs/conventions.md          # правила кода (они же подключены в CLAUDE.md)
+│   └── playwright.config.ts     # projects: api, desktop, mobile
+├── docs/conventions.md          # code rules (also included in CLAUDE.md)
 └── CLAUDE.md
 ```
 
-Как это устроено:
+How it works:
 
-- **Клиент** описывает эндпоинт и схему ответа. `HttpClientBase` отправляет запрос и прогоняет тело через Zod: успех — `{ data: <schema> }`, ошибка — `{ error: { code, message } }`. Если тело не совпало со схемой, тест падает с `ContractError` и показывает, какое поле не совпало.
-- **Сервис** собирает сценарий из вызовов клиентов, например `playerService.createPlayerWithActiveBonus(50)`.
-- **Фикстуры** отдают клиенты и сервисы тестам. Тесты не создают объекты через `new`, не используют локаторы и не вызывают `page.goto()` — это проверяет ESLint.
+- A **client** describes an endpoint and its response schema. `HttpClientBase` sends the request and runs the body through Zod: success is `{ data: <schema> }`, an error is `{ error: { code, message } }`. If the body does not match the schema, the test fails with a `ContractError` that shows which field did not match.
+- A **service** builds a scenario out of client calls, for example `playerService.createPlayerWithActiveBonus(50)`.
+- **Fixtures** hand clients and services to tests. Tests don't create objects with `new`, don't use locators and don't call `page.goto()`; ESLint enforces this.
 
-## Приложение
+## The app
 
-| Модуль     | Что умеет                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| Auth       | регистрация, логин, JWT (Bearer или httpOnly-cookie)                                             |
-| Wallet     | реальный и бонусный баланс, фейковый депозит, вывод; вывод заблокирован, пока не отыгран вейджер |
-| Bonus      | приветственный бонус €20, вейджер x5, opt-in / opt-out, срок 7 дней                              |
-| Events     | матчи с рынком 1X2, коэффициенты из сидов, смена коэффициента → `ODDS_CHANGED`                   |
-| Bet slip   | single-ставки, лимиты €1.00–€1000.00, списание real → bonus                                      |
-| Settlement | Won / Lost / Void через тестовый API, выплата возвращается пропорционально источнику ставки      |
-| History    | фильтр по статусу, пагинация по 20, сортировка от новых к старым                                 |
+| Module     | What it does                                                                                  |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Auth       | sign-up, login, JWT (Bearer or httpOnly cookie)                                               |
+| Wallet     | real and bonus balance, fake deposit, withdrawal; withdrawal is blocked until wagering is met |
+| Bonus      | €20 welcome bonus, x5 wagering, opt-in / opt-out, 7-day expiry                                |
+| Events     | matches with a 1X2 market, odds from seeds, odds change → `ODDS_CHANGED`                      |
+| Bet slip   | single bets, €1.00–€1000.00 limits, real → bonus debit                                        |
+| Settlement | Won / Lost / Void via the test API, payout returned in proportion to the stake's source       |
+| History    | status filter, pages of 20, newest first                                                      |
 
-### Тестовый API
+### Test API
 
-Работает только при `TEST_MODE=true`, в остальных случаях отвечает 404.
+Available only with `TEST_MODE=true`; otherwise it responds 404.
 
-| Метод и путь                       | Назначение                                              |
-| ---------------------------------- | ------------------------------------------------------- |
-| `POST /api/test/reset`             | удалить игроков и ставки, восстановить сидовые события  |
-| `POST /api/test/players`           | создать игрока с нужным балансом и бонусом, вернуть JWT |
-| `POST /api/test/events`            | создать отдельное событие с заданными коэффициентами    |
-| `POST /api/test/events/:id/settle` | рассчитать событие: `HOME` / `DRAW` / `AWAY` / `VOID`   |
-| `PATCH /api/test/selections/:id`   | изменить коэффициент исхода                             |
-| `GET /api/health`                  | статус, test-режим, список включённых багов             |
+| Method and path                    | Purpose                                                    |
+| ---------------------------------- | ---------------------------------------------------------- |
+| `POST /api/test/reset`             | delete players and bets, restore seeded events             |
+| `POST /api/test/players`           | create a player with a given balance and bonus, return JWT |
+| `POST /api/test/events`            | create a standalone event with given odds                  |
+| `POST /api/test/events/:id/settle` | settle an event: `HOME` / `DRAW` / `AWAY` / `VOID`         |
+| `PATCH /api/test/selections/:id`   | change a selection's odds                                  |
+| `GET /api/health`                  | status, test mode, list of enabled bugs                    |
 
-## Тесты
+## Tests
 
-| Уровень | Где                                      | Сейчас | Цель  |
-| ------- | ---------------------------------------- | ------ | ----- |
-| Unit    | `app/src/domain/**/test` (Vitest)        | —      | ~15   |
-| API     | `autotests/tests/api` (Playwright + Zod) | 7      | 25–30 |
-| UI E2E  | `autotests/tests/ui` (desktop + mobile)  | —      | 8–10  |
+| Level  | Where                                    | Now | Target |
+| ------ | ---------------------------------------- | --- | ------ |
+| Unit   | `app/src/domain/**/test` (Vitest)        | —   | ~15    |
+| API    | `autotests/tests/api` (Playwright + Zod) | 7   | 25–30  |
+| UI E2E | `autotests/tests/ui` (desktop + mobile)  | —   | 8–10   |
 
-Готовые API-тесты:
+API tests so far:
 
-- **Auth:** регистрация с проверкой выданного токена через `/me`; логин; дубликат email без учёта регистра → 409 `EMAIL_TAKEN`; неверный пароль → 401 `INVALID_CREDENTIALS`.
-- **Wallet:** депозит; вывод; вывод при неотыгранном вейджере → 400 `WITHDRAWAL_BLOCKED_BY_WAGER`, балансы не меняются.
+- **Auth:** sign-up with the issued token checked via `/me`; login; duplicate email, case-insensitive → 409 `EMAIL_TAKEN`; wrong password → 401 `INVALID_CREDENTIALS`.
+- **Wallet:** deposit; withdrawal; withdrawal with unmet wagering → 400 `WITHDRAWAL_BLOCKED_BY_WAGER`, balances unchanged.
 
 ## CI
 
-| Workflow                                   | Когда запускается          | Что делает                                                                                                                                                       |
-| ------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](.github/workflows/ci.yml)       | push в `main`, PR, вручную | type-check, lint, проверка форматирования, API-тесты; Allure-отчёт с `main` публикуется на [GitHub Pages](https://mihayru.github.io/bet_lab/), в PR — артефактом |
-| [`buggy.yml`](.github/workflows/buggy.yml) | только вручную             | те же API-тесты против приложения с `BUGGY=true` (или списком багов); тесты из таблицы ниже должны упасть                                                        |
+| Workflow                                   | Runs on                       | What it does                                                                                                                                                          |
+| ------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](.github/workflows/ci.yml)       | push to `main`, PRs, manually | type-check, lint, format check, API tests; the Allure report from `main` is published to [GitHub Pages](https://mihayru.github.io/bet_lab/), on PRs it is an artifact |
+| [`buggy.yml`](.github/workflows/buggy.yml) | manually only                 | the same API tests against the app with `BUGGY=true` (or a list of bugs); the tests from the table below are expected to fail                                         |
 
-При падении тестов к прогону прикладываются `playwright-report` и `test-results` с трейсами.
-Allure-отчёт локально: `npm run report:allure -w autotests`, открыть: `cd autotests && npx allure open allure-report`.
+When tests fail, `playwright-report` and `test-results` with traces are attached to the run.
+Allure report locally: `npm run report:allure -w autotests`, to open it: `cd autotests && npx allure open allure-report`.
 
-## Заложенные баги
+## Seeded bugs
 
-Запуск: `npm run build -w app && npm run start:buggy -w app`, затем `SKIP_WEB_SERVER=true npm run test:api`.
-То же самое в CI: workflow `Buggy` → Run workflow.
-Можно включить только часть багов: `BUGGY=MIN_STAKE_REJECTED,HISTORY_PAGINATION_SKIP`.
+Run: `npm run build -w app && npm run start:buggy -w app`, then `SKIP_WEB_SERVER=true npm run test:api`.
+The same in CI: the `Buggy` workflow → Run workflow.
+You can enable only some bugs: `BUGGY=MIN_STAKE_REJECTED,HISTORY_PAGINATION_SKIP`.
 
-| Баг (`app/src/lib/bugs.ts`) | Что ломается                                  | Тест, который ловит                                                                    |
-| --------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `WITHDRAWAL_IGNORES_WAGER`  | вывод проходит при неотыгранном вейджере      | `wallet.api.spec.ts` › withdrawal is blocked while the bonus wager is not completed ✅ |
-| `MIN_STAKE_REJECTED`        | ставка ровно на минимальный лимит отклоняется | _запланирован_: betting API, граница min                                               |
-| `HISTORY_PAGINATION_SKIP`   | на 21-й ставке пагинация теряет запись        | _запланирован_: history API, порог 20 / 21                                             |
-| `MULTI_VOID_LEG_LOST`       | void-нога в экспрессе считается проигрышем    | _запланирован_: unit `settleLegs` + settlement API (после multi)                       |
-| _кэшаут на бонусные деньги_ | зачисляется на реальный баланс                | _запланирован вместе с кэшаутом_                                                       |
+| Bug (`app/src/lib/bugs.ts`) | What breaks                                      | Test that catches it                                                                   |
+| --------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `WITHDRAWAL_IGNORES_WAGER`  | withdrawal goes through with unmet wagering      | `wallet.api.spec.ts` › withdrawal is blocked while the bonus wager is not completed ✅ |
+| `MIN_STAKE_REJECTED`        | a stake of exactly the minimum limit is rejected | _planned_: betting API, min boundary                                                   |
+| `HISTORY_PAGINATION_SKIP`   | at the 21st bet, pagination loses a record       | _planned_: history API, 20 / 21 threshold                                              |
+| `MULTI_VOID_LEG_LOST`       | a void leg in a multi is treated as lost         | _planned_: unit `settleLegs` + settlement API (after multi)                            |
+| _cash-out of bonus money_   | credited to the real balance                     | _planned together with cash-out_                                                       |
 
 ## Roadmap
 
-- [x] BetLab: auth, кошелёк, бонус, события, single-ставки, расчёт, история, сиды, тестовый API, `data-testid`
-- [x] Монорепо, ESLint (с правилами конвенций), Prettier, Husky + lint-staged
-- [x] Базовые классы: HTTP-клиент, Zod-конверт ответа, BasePage, `@step` / `@assertion`
-- [x] Фикстуры клиентов и сервиса создания игрока
-- [x] Первые API-тесты: auth и кошелёк
-- [ ] API: ставки, расчёт, бонусы, история
-- [ ] Multi-ставки и кэшаут в приложении
-- [ ] Unit-тесты доменной логики (Vitest)
-- [ ] Page objects и UI E2E (desktop + mobile)
-- [x] GitHub Actions: type-check, lint, проверка форматирования, API-тесты, Allure → GitHub Pages, ручной workflow `buggy`
-- [ ] CI: unit-тесты и UI matrix (desktop + mobile), когда появятся сами тесты
-- [ ] `docs/`: стратегия, онбординг, ai-usage
+- [x] BetLab: auth, wallet, bonus, events, single bets, settlement, history, seeds, test API, `data-testid`
+- [x] Monorepo, ESLint (with the convention rules), Prettier, Husky + lint-staged
+- [x] Base classes: HTTP client, Zod response envelope, BasePage, `@step` / `@assertion`
+- [x] Client fixtures and the player creation service
+- [x] First API tests: auth and wallet
+- [ ] API: bets, settlement, bonuses, history
+- [ ] Multi bets and cash-out in the app
+- [ ] Unit tests for domain logic (Vitest)
+- [ ] Page objects and UI E2E (desktop + mobile)
+- [x] GitHub Actions: type-check, lint, format check, API tests, Allure → GitHub Pages, manual `buggy` workflow
+- [ ] CI: unit tests and UI matrix (desktop + mobile), once the tests exist
+- [ ] `docs/`: strategy, onboarding, ai-usage
