@@ -13,6 +13,7 @@ export enum ErrorCode {
   EventNotOpen = 'EVENT_NOT_OPEN',
   EventAlreadySettled = 'EVENT_ALREADY_SETTLED',
   SelectionsFromSameEvent = 'SELECTIONS_FROM_SAME_EVENT',
+  BetNotOpen = 'BET_NOT_OPEN',
   BonusNotAvailable = 'BONUS_NOT_AVAILABLE',
   InternalError = 'INTERNAL_ERROR',
 }

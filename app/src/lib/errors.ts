@@ -12,6 +12,7 @@ export const ErrorCode = {
   EventNotOpen: 'EVENT_NOT_OPEN',
   EventAlreadySettled: 'EVENT_ALREADY_SETTLED',
   SelectionsFromSameEvent: 'SELECTIONS_FROM_SAME_EVENT',
+  BetNotOpen: 'BET_NOT_OPEN',
   BonusNotAvailable: 'BONUS_NOT_AVAILABLE',
   InternalError: 'INTERNAL_ERROR',
 } as const;
@@ -32,6 +33,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   EVENT_NOT_OPEN: 400,
   EVENT_ALREADY_SETTLED: 409,
   SELECTIONS_FROM_SAME_EVENT: 400,
+  BET_NOT_OPEN: 409,
   BONUS_NOT_AVAILABLE: 409,
   INTERNAL_ERROR: 500,
 };

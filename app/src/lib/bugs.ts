@@ -14,6 +14,8 @@ export const Bug = {
   WithdrawalIgnoresWager: 'WITHDRAWAL_IGNORES_WAGER',
   /** A void leg in a multi is treated as lost instead of odds 1.0. */
   MultiVoidLegLost: 'MULTI_VOID_LEG_LOST',
+  /** Cash-out credits the whole amount to the real balance, even the bonus-funded part. */
+  CashoutBonusToReal: 'CASHOUT_BONUS_TO_REAL',
 } as const;
 
 export type Bug = (typeof Bug)[keyof typeof Bug];
