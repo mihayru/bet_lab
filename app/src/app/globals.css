@@ -328,6 +328,15 @@ select:focus {
   gap: 12px;
 }
 
+.slip-selections {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .slip-selection {
   display: grid;
   grid-template-columns: 1fr auto auto;

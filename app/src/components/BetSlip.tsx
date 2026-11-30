@@ -8,18 +8,28 @@ import { useSession } from './SessionProvider';
 
 export interface SlipSelection {
   selectionId: number;
+  eventId: number;
   outcome: string;
   odds: number;
   eventName: string;
 }
 
 interface BetSlipProps {
-  selection: SlipSelection | null;
+  selections: SlipSelection[];
+  onRemove: (selectionId: number) => void;
   onClear: () => void;
 }
 
-/** Single-bet slip. On narrow screens it docks to the bottom and expands like a sheet. */
-export function BetSlip({ selection, onClear }: BetSlipProps) {
+/** Same rounding as the API: total odds to 2 decimals, payout to the cent. */
+function totalOddsOf(selections: SlipSelection[]): number {
+  return Math.round(selections.reduce((total, item) => total * item.odds, 1) * 100) / 100;
+}
+
+/**
+ * Bet slip: one selection is a single, two or more are a multi.
+ * On narrow screens it docks to the bottom and expands like a sheet.
+ */
+export function BetSlip({ selections, onRemove, onClear }: BetSlipProps) {
   const { user, refresh } = useSession();
   const [stake, setStake] = useState('');
   const [expanded, setExpanded] = useState(false);
@@ -28,13 +38,15 @@ export function BetSlip({ selection, onClear }: BetSlipProps) {
   const [submitting, setSubmitting] = useState(false);
 
   const stakeValue = Number(stake);
+  const count = selections.length;
+  const betType = count > 1 ? 'MULTI' : 'SINGLE';
+  const totalOdds = totalOddsOf(selections);
   const potentialPayout =
-    selection && stakeValue > 0 ? Math.round(stakeValue * selection.odds * 100) / 100 : 0;
-  const count = selection ? 1 : 0;
+    count > 0 && stakeValue > 0 ? Math.round(stakeValue * totalOdds * 100) / 100 : 0;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!selection) {
+    if (count === 0) {
       return;
     }
     setSubmitting(true);
@@ -43,9 +55,12 @@ export function BetSlip({ selection, onClear }: BetSlipProps) {
     try {
       const bet = await apiFetch<BetDto>('/api/bets', {
         body: {
-          type: 'SINGLE',
+          type: betType,
           stake: stakeValue,
-          selections: [{ selectionId: selection.selectionId, odds: selection.odds }],
+          selections: selections.map((item) => ({
+            selectionId: item.selectionId,
+            odds: item.odds,
+          })),
         },
       });
       setPlacedBet(bet);
@@ -82,33 +97,55 @@ export function BetSlip({ selection, onClear }: BetSlipProps) {
             data-testid="bet-slip-success"
             data-bet-id={placedBet.id}
           >
-            Bet placed: {formatMoney(placedBet.stake)} @ {placedBet.totalOdds.toFixed(2)}
+            {placedBet.type === 'MULTI' ? 'Multi' : 'Single'} placed: {formatMoney(placedBet.stake)}{' '}
+            @ {placedBet.totalOdds.toFixed(2)}
           </p>
         )}
 
-        {!selection ? (
+        {count === 0 ? (
           <p className="muted" data-testid="bet-slip-empty">
             Click on odds to add a selection.
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="form" data-testid="bet-slip-form">
-            <div className="slip-selection" data-testid="bet-slip-selection">
-              <div>
-                <div data-testid="bet-slip-selection-event">{selection.eventName}</div>
-                <div className="muted small" data-testid="bet-slip-selection-outcome">
-                  {selection.outcome}
-                </div>
-              </div>
-              <strong data-testid="bet-slip-selection-odds">{selection.odds.toFixed(2)}</strong>
-              <button
-                type="button"
-                className="btn btn-ghost btn-icon"
-                aria-label="Remove selection"
-                onClick={onClear}
-                data-testid="bet-slip-remove-selection"
-              >
-                ×
-              </button>
+            <ul className="slip-selections" data-testid="bet-slip-selections">
+              {selections.map((item) => (
+                <li
+                  key={item.selectionId}
+                  className="slip-selection"
+                  data-testid="bet-slip-selection"
+                  data-selection-id={item.selectionId}
+                  data-event-id={item.eventId}
+                >
+                  <div>
+                    <div data-testid="bet-slip-selection-event">{item.eventName}</div>
+                    <div className="muted small" data-testid="bet-slip-selection-outcome">
+                      {item.outcome}
+                    </div>
+                  </div>
+                  <strong data-testid="bet-slip-selection-odds">{item.odds.toFixed(2)}</strong>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-icon"
+                    aria-label={`Remove ${item.eventName} ${item.outcome}`}
+                    onClick={() => onRemove(item.selectionId)}
+                    data-testid="bet-slip-remove-selection"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            <div className="slip-row">
+              <span className="muted">Bet type</span>
+              <strong data-testid="bet-slip-bet-type" data-bet-type={betType}>
+                {betType === 'MULTI' ? `Multi (${count})` : 'Single'}
+              </strong>
+            </div>
+            <div className="slip-row">
+              <span className="muted">Total odds</span>
+              <strong data-testid="bet-slip-total-odds">{totalOdds.toFixed(2)}</strong>
             </div>
 
             <label>
