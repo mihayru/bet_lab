@@ -4,10 +4,10 @@
 [![Allure Report](https://img.shields.io/badge/Allure-report-orange)](https://mihayru.github.io/bet_lab/)
 
 **BetLab**, a mini sportsbook, and its test framework in one monorepo.
-The app is small, but it has domain logic where a mistake costs money: real → bonus debit order, wagering, bet settlement, limits, history pagination.
+The app is small, but it has domain logic where a mistake costs money: real → bonus debit order, wagering, bet settlement, cash-out, limits, history pagination.
 The app has seeded bugs that are turned on with the `BUGGY=true` flag, and every bug has a test that catches it.
 
-> Status: draft. Done so far: the app (auth, wallet, bonus, events, single bets, settlement, history), the test API, the framework core and the first API tests. The plan is in the [Roadmap](#roadmap) section.
+> Status: draft. Done so far: the app (auth, wallet, bonus, events, single and multi bets, settlement, cash-out, history), the test API, the framework core and the first API tests. The plan is in the [Roadmap](#roadmap) section.
 
 ## Quick start
 
@@ -57,15 +57,16 @@ How it works:
 
 ## The app
 
-| Module     | What it does                                                                                  |
-| ---------- | --------------------------------------------------------------------------------------------- |
-| Auth       | sign-up, login, JWT (Bearer or httpOnly cookie)                                               |
-| Wallet     | real and bonus balance, fake deposit, withdrawal; withdrawal is blocked until wagering is met |
-| Bonus      | €20 welcome bonus, x5 wagering, opt-in / opt-out, 7-day expiry                                |
-| Events     | matches with a 1X2 market, odds from seeds, odds change → `ODDS_CHANGED`                      |
-| Bet slip   | single bets, €1.00–€1000.00 limits, real → bonus debit                                        |
-| Settlement | Won / Lost / Void via the test API, payout returned in proportion to the stake's source       |
-| History    | status filter, pages of 20, newest first                                                      |
+| Module     | What it does                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Auth       | sign-up, login, JWT (Bearer or httpOnly cookie)                                                                                                                    |
+| Wallet     | real and bonus balance, fake deposit, withdrawal; withdrawal is blocked until wagering is met                                                                      |
+| Bonus      | €20 welcome bonus, x5 wagering, opt-in / opt-out, 7-day expiry                                                                                                     |
+| Events     | matches with a 1X2 market, odds from seeds, odds change → `ODDS_CHANGED`                                                                                           |
+| Bet slip   | single bets and multis of 2–10 selections from different events, total odds = product of leg odds, €1.00–€1000.00 limits, real → bonus debit                       |
+| Settlement | Won / Lost / Void via the test API; a multi is lost as soon as one leg loses, void legs count as odds 1.0; payout returned in proportion to the stake's source     |
+| Cash-out   | `POST /api/bets/:id/cashout` for an open bet: stake × placed odds ÷ current odds × 0.9, returned in proportion to the stake's source, not counted towards wagering |
+| History    | status filter, pages of 20, newest first                                                                                                                           |
 
 ### Test API
 
@@ -109,13 +110,13 @@ Run: `npm run build -w app && npm run start:buggy -w app`, then `SKIP_WEB_SERVER
 The same in CI: the `Buggy` workflow → Run workflow.
 You can enable only some bugs: `BUGGY=MIN_STAKE_REJECTED,HISTORY_PAGINATION_SKIP`.
 
-| Bug (`app/src/lib/bugs.ts`) | What breaks                                      | Test that catches it                                                                   |
-| --------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `WITHDRAWAL_IGNORES_WAGER`  | withdrawal goes through with unmet wagering      | `wallet.api.spec.ts` › withdrawal is blocked while the bonus wager is not completed ✅ |
-| `MIN_STAKE_REJECTED`        | a stake of exactly the minimum limit is rejected | _planned_: betting API, min boundary                                                   |
-| `HISTORY_PAGINATION_SKIP`   | at the 21st bet, pagination loses a record       | _planned_: history API, 20 / 21 threshold                                              |
-| `MULTI_VOID_LEG_LOST`       | a void leg in a multi is treated as lost         | _planned_: unit `settleLegs` + settlement API (after multi)                            |
-| _cash-out of bonus money_   | credited to the real balance                     | _planned together with cash-out_                                                       |
+| Bug (`app/src/lib/bugs.ts`) | What breaks                                                | Test that catches it                                                                   |
+| --------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `WITHDRAWAL_IGNORES_WAGER`  | withdrawal goes through with unmet wagering                | `wallet.api.spec.ts` › withdrawal is blocked while the bonus wager is not completed ✅ |
+| `MIN_STAKE_REJECTED`        | a stake of exactly the minimum limit is rejected           | _planned_: betting API, min boundary                                                   |
+| `HISTORY_PAGINATION_SKIP`   | at the 21st bet, pagination loses a record                 | _planned_: history API, 20 / 21 threshold                                              |
+| `MULTI_VOID_LEG_LOST`       | a void leg in a multi is treated as lost                   | _planned_: unit `settleLegs` + settlement API                                          |
+| `CASHOUT_BONUS_TO_REAL`     | cash-out credits the bonus-funded part to the real balance | _planned_: cash-out API, mixed real + bonus stake                                      |
 
 ## Roadmap
 
@@ -124,8 +125,8 @@ You can enable only some bugs: `BUGGY=MIN_STAKE_REJECTED,HISTORY_PAGINATION_SKIP
 - [x] Base classes: HTTP client, Zod response envelope, BasePage, `@step` / `@assertion`
 - [x] Client fixtures and the player creation service
 - [x] First API tests: auth and wallet
-- [ ] API: bets, settlement, bonuses, history
-- [ ] Multi bets and cash-out in the app
+- [ ] API: bets, settlement, bonuses, history, cash-out
+- [x] Multi bets and cash-out in the app
 - [ ] Unit tests for domain logic (Vitest)
 - [ ] Page objects and UI E2E (desktop + mobile)
 - [x] GitHub Actions: type-check, lint, format check, API tests, Allure → GitHub Pages, manual `buggy` workflow
