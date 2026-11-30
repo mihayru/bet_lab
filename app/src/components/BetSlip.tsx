@@ -89,7 +89,7 @@ export function BetSlip({ selections, onRemove, onClear }: BetSlipProps) {
         </span>
       </button>
 
-      <div className="bet-slip-body">
+      <div className="bet-slip-body" data-testid="bet-slip-body">
         {placedBet && (
           <p
             className="success"
