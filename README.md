@@ -1,9 +1,7 @@
 # BetLab QA Framework
 
-<!-- TODO: заменить OWNER/REPO после публикации на GitHub -->
-
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
-[![Allure Report](https://img.shields.io/badge/Allure-report-orange)](https://OWNER.github.io/REPO/)
+[![CI](https://github.com/mihayru/bet_lab/actions/workflows/ci.yml/badge.svg)](https://github.com/mihayru/bet_lab/actions/workflows/ci.yml)
+[![Allure Report](https://img.shields.io/badge/Allure-report-orange)](https://mihayru.github.io/bet_lab/)
 
 Мини-букмекер **BetLab** и тестовый фреймворк для него в одном монорепозитории.
 Приложение маленькое, но в нём есть доменная логика, где ошибка стоит денег: порядок списания real → bonus, вейджер, расчёт ставок, лимиты, пагинация истории.
@@ -95,9 +93,20 @@ npm run test:api
 - **Auth:** регистрация с проверкой выданного токена через `/me`; логин; дубликат email без учёта регистра → 409 `EMAIL_TAKEN`; неверный пароль → 401 `INVALID_CREDENTIALS`.
 - **Wallet:** депозит; вывод; вывод при неотыгранном вейджере → 400 `WITHDRAWAL_BLOCKED_BY_WAGER`, балансы не меняются.
 
+## CI
+
+| Workflow                                   | Когда запускается          | Что делает                                                                                                                                                       |
+| ------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](.github/workflows/ci.yml)       | push в `main`, PR, вручную | type-check, lint, проверка форматирования, API-тесты; Allure-отчёт с `main` публикуется на [GitHub Pages](https://mihayru.github.io/bet_lab/), в PR — артефактом |
+| [`buggy.yml`](.github/workflows/buggy.yml) | только вручную             | те же API-тесты против приложения с `BUGGY=true` (или списком багов); тесты из таблицы ниже должны упасть                                                        |
+
+При падении тестов к прогону прикладываются `playwright-report` и `test-results` с трейсами.
+Allure-отчёт локально: `npm run report:allure -w autotests`, открыть: `cd autotests && npx allure open allure-report`.
+
 ## Заложенные баги
 
 Запуск: `npm run build -w app && npm run start:buggy -w app`, затем `SKIP_WEB_SERVER=true npm run test:api`.
+То же самое в CI: workflow `Buggy` → Run workflow.
 Можно включить только часть багов: `BUGGY=MIN_STAKE_REJECTED,HISTORY_PAGINATION_SKIP`.
 
 | Баг (`app/src/lib/bugs.ts`) | Что ломается                                  | Тест, который ловит                                                                    |
@@ -119,5 +128,6 @@ npm run test:api
 - [ ] Multi-ставки и кэшаут в приложении
 - [ ] Unit-тесты доменной логики (Vitest)
 - [ ] Page objects и UI E2E (desktop + mobile)
-- [ ] GitHub Actions: type-check, lint, unit, API, UI matrix, Allure → GitHub Pages, ручной job `buggy`
+- [x] GitHub Actions: type-check, lint, проверка форматирования, API-тесты, Allure → GitHub Pages, ручной workflow `buggy`
+- [ ] CI: unit-тесты и UI matrix (desktop + mobile), когда появятся сами тесты
 - [ ] `docs/`: стратегия, онбординг, ai-usage
