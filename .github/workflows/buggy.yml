@@ -1,0 +1,58 @@
+name: Buggy
+
+# Runs the API suite against the app with seeded bugs enabled.
+# Tests from the README bug table are expected to fail here, so this workflow
+# is manual-only and does not affect the CI badge.
+on:
+  workflow_dispatch:
+    inputs:
+      bugs:
+        description: 'BUGGY value: "true" for every bug, or a comma list, e.g. MIN_STAKE_REJECTED'
+        required: true
+        default: 'true'
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    name: API tests (BUGGY=${{ inputs.bugs }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Inherited by the app that Playwright webServer starts.
+      BUGGY: ${{ inputs.bugs }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run test:api
+
+      - name: Generate Allure report
+        id: allure
+        if: ${{ !cancelled() }}
+        run: npm run report:allure -w autotests
+
+      - name: Upload Allure report
+        if: ${{ !cancelled() && steps.allure.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report-buggy
+          path: autotests/allure-report
+          retention-days: 14
+
+      - name: Upload Playwright report and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-buggy
+          path: |
+            autotests/playwright-report
+            autotests/test-results
+          retention-days: 14
