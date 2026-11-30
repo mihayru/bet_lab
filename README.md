@@ -46,6 +46,7 @@ To try the app by hand: `npm run app:dev` → http://localhost:3000, demo player
 │   ├── tests/ui/<feature>/*.ui.spec.ts
 │   └── playwright.config.ts     # projects: api, desktop, mobile
 ├── docs/conventions.md          # code rules (also included in CLAUDE.md)
+├── mobile/                      # BetLab Mobile: Expo app for the same API, see mobile/README.md
 └── CLAUDE.md
 ```
 
@@ -103,6 +104,17 @@ API tests so far:
 
 When tests fail, `playwright-report` and `test-results` with traces are attached to the run.
 Allure report locally: `npm run report:allure -w autotests`, to open it: `cd autotests && npx allure open allure-report`.
+
+## BetLab Mobile
+
+[`mobile/`](mobile/README.md) is a native iOS and Android client for the same API (Expo, React Native), the target for future Maestro flows.
+It is a separate npm package, not a workspace; the [`mobile.yml`](.github/workflows/mobile.yml) workflow checks it when `mobile/` changes. Not to be confused with the `mobile` Playwright project, which is the website in a phone-sized browser.
+
+```bash
+npm run app:dev                       # backend on :3000
+cd mobile && npm install && npx expo start
+npx expo run:ios --no-bundler         # in mobile/, second terminal
+```
 
 ## Seeded bugs
 

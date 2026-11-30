@@ -26,3 +26,7 @@ npm run start:buggy -w app      # app with every seeded bug enabled (build first
 - A new error code goes into both `app/src/lib/errors.ts` and `autotests/src/shared/enums/error-code.enum.ts`.
 - A new seeded bug goes into `app/src/lib/bugs.ts` and into the README bug table, together with the test that catches it.
 - Test-only endpoints use `testRoute()` from `app/src/lib/http.ts`, so they return 404 unless `TEST_MODE=true`.
+
+## Mobile app (`mobile/`)
+
+BetLab Mobile (Expo, React Native) is a separate npm package, not a workspace. Run its commands from `mobile/`: `npm install`, `npm run typecheck`, `npm run lint`, `npm test`, `npx expo start`, `npx expo run:ios`. See `mobile/README.md`.
