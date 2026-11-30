@@ -1,60 +1,60 @@
-# Конвенции кода
+# Code conventions
 
-Короткий свод правил для всех, кто пишет код в этом репозитории, включая Claude Code.
-Пункты с пометкой **(lint)** проверяет ESLint (`autotests/eslint.config.mjs`), и коммит с нарушением не пройдёт.
+A short set of rules for everyone who writes code in this repository, including Claude Code.
+Items marked **(lint)** are checked by ESLint (`autotests/eslint.config.mjs`), and a commit that breaks them will not go through.
 
-## Тесты
+## Tests
 
-- `test` и `expect` импортируются только из `@fixtures`. Импорт из `@playwright/test` в `tests/` запрещён. **(lint)**
-- Тесты ничего не создают через `new`: клиенты, сервисы и страницы приходят из фикстур. **(lint)**
-- В тестах нет локаторов (`locator`, `getByTestId`, `getByRole`…) и нет `page.goto()`: всё идёт через page objects. **(lint)**
-- Каждый тест создаёт своего игрока через тестовый API (`playerService` или фикстура `player`) и не зависит от других тестов и от порядка запуска.
-- Тест, которому нужно рассчитать событие, создаёт **своё** событие через тестовый API, а не берёт сидовое.
-- `test.describe.parallel` — только для полностью изолированных тестов. По умолчанию включён `fullyParallel`.
-- Теги: `@api` / `@ui` плюс фича (`@auth`, `@wallet`, …).
+- `test` and `expect` are imported only from `@fixtures`. Importing from `@playwright/test` in `tests/` is forbidden. **(lint)**
+- Tests do not create anything with `new`: clients, services and pages come from fixtures. **(lint)**
+- Tests have no locators (`locator`, `getByTestId`, `getByRole`…) and no `page.goto()`: everything goes through page objects. **(lint)**
+- Each test creates its own player through the test API (`playerService` or the `player` fixture) and does not depend on other tests or on the run order.
+- A test that needs to settle an event creates **its own** event through the test API instead of taking a seeded one.
+- `test.describe.parallel` is only for fully isolated tests. `fullyParallel` is on by default.
+- Tags: `@api` / `@ui` plus the feature (`@auth`, `@wallet`, …).
 
-## API-тесты
+## API tests
 
-- Каждый тест проверяет **и статус, и тело** ответа.
-- У каждого `expect` есть понятное сообщение: `expect(res.status, 'Deposit should respond 200 OK')`.
-- Контракт проверяется автоматически: клиент валидирует конверт `{ data }` / `{ error }` через Zod и падает с `ContractError`, если тело не совпало со схемой.
-- `response.data` на ответе с ошибкой (и `response.error` на успешном) бросает исключение с полным телом ответа, так что дополнительно проверять «а успешен ли ответ» не нужно.
+- Every test checks **both the status and the body** of the response.
+- Every `expect` has a clear message: `expect(res.status, 'Deposit should respond 200 OK')`.
+- The contract is checked automatically: the client validates the `{ data }` / `{ error }` envelope with Zod and fails with a `ContractError` if the body does not match the schema.
+- `response.data` on an error response (and `response.error` on a successful one) throws with the full response body, so there is no need to additionally check whether the response succeeded.
 
 ## Page objects
 
-- Действия начинаются с глагола и помечены `@step`: `placeBet()`, `openHistory()`.
-- Проверки называются `…Should…` и помечены `@assertion`: `balanceShouldBe(10)`.
-- Булевы методы называются `is…` / `has…` и не содержат `expect`.
-- Локаторы приватные (`private readonly _stakeInput`).
-- Никаких `.first()`, `.last()`, `.nth()` на списках — только `.filter({ hasText })`. **(lint)**
-- Локаторы строятся по `data-testid`. Если нужного `data-testid` нет, его добавляют в приложение, а не пишут CSS/XPath.
+- Actions start with a verb and are marked `@step`: `placeBet()`, `openHistory()`.
+- Checks are named `…Should…` and marked `@assertion`: `balanceShouldBe(10)`.
+- Boolean methods are named `is…` / `has…` and contain no `expect`.
+- Locators are private (`private readonly _stakeInput`).
+- No `.first()`, `.last()`, `.nth()` on lists — only `.filter({ hasText })`. **(lint)**
+- Locators are built from `data-testid`. If the needed `data-testid` is missing, it is added to the app instead of writing CSS/XPath.
 
-## Слои фреймворка
+## Framework layers
 
-- `features/<feature>/clients` — один метод = один эндпоинт, без логики и без `expect`.
-- `features/<feature>/services` — сценарии, собранные из вызовов клиентов (например, «создать игрока с активным бонусом»). Сервисы не ходят в приложение напрямую.
-- `features/<feature>/models` — Zod-схемы и типы. Общие схемы и enum-ы лежат в `shared/`.
-- Zod: тип ответа — `z.infer`, тип запроса — `z.input`. Ответы описываются через `z.strictObject`, чтобы лишнее поле (например, `passwordHash`) ломало контракт.
+- `features/<feature>/clients` — one method = one endpoint, no logic and no `expect`.
+- `features/<feature>/services` — scenarios built from client calls (for example, "create a player with an active bonus"). Services do not call the app directly.
+- `features/<feature>/models` — Zod schemas and types. Shared schemas and enums live in `shared/`.
+- Zod: the response type is `z.infer`, the request type is `z.input`. Responses are described with `z.strictObject`, so that an extra field (for example, `passwordHash`) breaks the contract.
 
 ## TypeScript
 
-- Явные типы возврата у функций и методов. **(lint)**
-- Явные модификаторы доступа у членов класса. **(lint)**
-- Приватные поля и методы начинаются с `_`. **(lint)**
-- `import type` для импортов, нужных только как типы. **(lint)**
-- Без `any`. Если тип действительно неизвестен — `unknown` с сужением.
+- Explicit return types on functions and methods. **(lint)**
+- Explicit access modifiers on class members. **(lint)**
+- Private fields and methods start with `_`. **(lint)**
+- `import type` for imports needed only as types. **(lint)**
+- No `any`. If a type is truly unknown, use `unknown` with narrowing.
 
-## Приложение (app/)
+## App (app/)
 
-- `data-testid` на **каждом** интерактивном элементе и на каждом значении, которое проверяют тесты (балансы, статусы, сообщения об ошибках).
-- У элементов списка один и тот же `data-testid` (`event-card`, `bet-row`), а id лежит в `data-*` (`data-event-id`, `data-bet-id`).
-- Ошибки API — `{ error: { code, message, details? } }` с кодом из `src/lib/errors.ts`. Новый код ошибки добавляется и в `autotests/src/shared/enums/error-code.enum.ts`.
-- Деньги в базе хранятся в целых центах, в API — десятичные числа с двумя знаками.
-- Доменная логика, от которой зависят деньги, — чистые функции в `src/domain/<feature>/` (их покрывают unit-тесты). Работа с БД — в `*.service.ts`.
-- Новый заложенный баг добавляется в `src/lib/bugs.ts` **и** в таблицу багов в README вместе с тестом, который его ловит.
+- `data-testid` on **every** interactive element and on every value that tests check (balances, statuses, error messages).
+- List items share the same `data-testid` (`event-card`, `bet-row`), and the id goes into a `data-*` attribute (`data-event-id`, `data-bet-id`).
+- API errors are `{ error: { code, message, details? } }` with a code from `src/lib/errors.ts`. A new error code is also added to `autotests/src/shared/enums/error-code.enum.ts`.
+- Money is stored in the database in integer cents, and in the API as decimals with two places.
+- Domain logic that money depends on is written as pure functions in `src/domain/<feature>/` (covered by unit tests). Database access goes into `*.service.ts`.
+- A new seeded bug is added to `src/lib/bugs.ts` **and** to the bug table in the README, together with the test that catches it.
 
 ## Git
 
-- Ветки: `feat/bonus-api-tests`, `fix/history-pagination`, `chore/ci-cache`.
-- Коммиты: повелительное наклонение, на английском — `Add bonus opt-out tests`.
-- Перед коммитом Husky запускает lint-staged (ESLint + Prettier по изменённым файлам) и type-check обоих пакетов.
+- Branches: `feat/bonus-api-tests`, `fix/history-pagination`, `chore/ci-cache`.
+- Commits: imperative mood, in English — `Add bonus opt-out tests`.
+- Before a commit, Husky runs lint-staged (ESLint + Prettier on changed files) and type-check of both packages.
