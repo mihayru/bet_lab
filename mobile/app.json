@@ -10,7 +10,12 @@
     "backgroundColor": "#0e1116",
     "ios": {
       "bundleIdentifier": "io.github.mihayru.betlab",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "android": {
       "package": "io.github.mihayru.betlab",
@@ -31,7 +36,8 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      "./plugins/with-cleartext-traffic"
     ]
   }
 }
