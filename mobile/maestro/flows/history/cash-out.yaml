@@ -1,0 +1,44 @@
+# Cash-out of an open bet: 90% of the stake at unchanged odds goes back to the real balance.
+appId: io.github.mihayru.betlab
+name: Cash out an open bet
+onFlowComplete:
+  - runScript: ../../scripts/void-events.js
+tags:
+  - history
+  - smoke
+---
+- runScript: ../../scripts/api.js
+- runScript:
+    file: ../../scripts/create-player.js
+    env:
+      REAL_BALANCE: '100'
+- runScript: ../../scripts/create-event.js
+- runScript:
+    file: ../../scripts/place-bet.js
+    env:
+      STAKE: '10'
+- runFlow: ../../subflows/log-in.yaml
+- assertVisible:
+    id: header-real-balance
+    text: €90.00
+- tapOn:
+    id: nav-history
+- assertVisible:
+    id: bet-row-status-${output.bet.id}
+    text: OPEN
+- assertVisible:
+    id: bet-row-cashout-button-${output.bet.id}
+    text: Cash out €9.00
+- tapOn:
+    id: bet-row-cashout-button-${output.bet.id}
+- assertVisible:
+    id: bet-row-status-${output.bet.id}
+    text: CASHED OUT
+- assertVisible:
+    id: bet-row-payout-${output.bet.id}
+    text: paid €9.00
+- assertNotVisible:
+    id: bet-row-cashout-button-${output.bet.id}
+- assertVisible:
+    id: header-real-balance
+    text: €99.00

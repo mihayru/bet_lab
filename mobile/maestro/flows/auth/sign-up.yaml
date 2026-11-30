@@ -1,0 +1,41 @@
+# A new player signs up, lands on the wallet with zero balance and an available welcome bonus.
+appId: io.github.mihayru.betlab
+name: Sign up opens the wallet with the welcome bonus offer
+tags:
+  - auth
+  - smoke
+---
+- runScript: ../../scripts/unique-email.js
+- launchApp:
+    clearState: true
+- tapOn:
+    id: register-link
+- assertVisible:
+    id: auth-title
+    text: Create account
+- tapOn:
+    id: auth-email-input
+- inputText: ${output.email}
+- tapOn:
+    id: auth-password-input
+- inputText: Password1
+- tapOn:
+    id: auth-submit-button
+- extendedWaitUntil:
+    visible:
+      id: wallet-screen
+    timeout: 10000
+- assertVisible:
+    id: wallet-real-balance
+    text: €0.00
+- assertVisible:
+    id: header-real-balance
+    text: €0.00
+- scrollUntilVisible:
+    # Centered: an element half under the tab bar counts as visible, and its tap would hit a tab.
+    centerElement: true
+    element:
+      id: bonus-status-.*
+- assertVisible:
+    id: bonus-status-.*
+    text: AVAILABLE

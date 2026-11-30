@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useRef, type ReactNode } from 'react';
-import type { LayoutChangeEvent, ViewProps } from 'react-native';
+import { View, type ViewInstance, type ViewProps } from 'react-native';
 import { Card } from './Card';
 import { useReveal } from './Screen';
 
@@ -11,27 +11,20 @@ export function useOnFieldFocus(): (() => void) | null {
 }
 
 /**
- * A Card holding a form. Must be a direct child of <Screen>, so its layout `y` is measured in
- * the scroll content. When one of its fields gets focus, the screen scrolls the card's bottom
- * (where the submit button is) above the keyboard.
+ * A Card holding a form inside a <Screen>. When one of its fields gets focus, the screen scrolls
+ * the whole card (its bottom is the submit button) above the keyboard.
  */
-export function FormCard({ onLayout, ...props }: ViewProps): ReactNode {
+export function FormCard(props: ViewProps): ReactNode {
   const reveal = useReveal();
-  const bottom = useRef(0);
-
-  const handleLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      bottom.current = event.nativeEvent.layout.y + event.nativeEvent.layout.height;
-      onLayout?.(event);
-    },
-    [onLayout],
-  );
-
-  const onFieldFocus = useCallback(() => reveal?.(bottom.current), [reveal]);
+  const ref = useRef<ViewInstance>(null);
+  const onFieldFocus = useCallback(() => reveal?.(ref), [reveal]);
 
   return (
     <FieldFocusContext.Provider value={onFieldFocus}>
-      <Card onLayout={handleLayout} {...props} />
+      {/* A plain View around the card gives a ref to measure. */}
+      <View ref={ref} collapsable={false}>
+        <Card {...props} />
+      </View>
     </FieldFocusContext.Provider>
   );
 }

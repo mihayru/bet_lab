@@ -1,9 +1,11 @@
 import { useCallback, useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
 
 /**
- * Wraps an async action so a second tap while it runs is ignored.
+ * Wraps an async action (a form submit, a cash-out) so a second tap while it runs is ignored.
  * The ref blocks re-entry at once; `pending` (state) only drives the disabled look,
  * because a re-render can come after a fast second tap.
+ * The keyboard is closed on submit: left open, it would cover the next form on the screen.
  */
 export function useSingleFlight<A extends unknown[]>(
   action: (...args: A) => Promise<void>,
@@ -18,6 +20,7 @@ export function useSingleFlight<A extends unknown[]>(
       }
       inFlight.current = true;
       setPending(true);
+      Keyboard.dismiss();
       try {
         await action(...args);
       } finally {

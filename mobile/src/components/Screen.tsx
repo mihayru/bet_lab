@@ -1,22 +1,32 @@
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
   RefreshControl,
   ScrollView,
   StyleSheet,
-  type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
   type ScrollViewInstance,
+  type ViewInstance,
 } from 'react-native';
 import { colors } from '@/theme';
 
-/** Scrolls the screen so that content down to `bottom` (content y) is above the keyboard. */
-const RevealContext = createContext<((bottom: number) => void) | null>(null);
+/** Asks the screen to keep the given view (a form) fully above the keyboard. */
+type Reveal = (target: RefObject<ViewInstance | null>) => void;
 
-export function useReveal(): ((bottom: number) => void) | null {
+const RevealContext = createContext<Reveal | null>(null);
+
+export function useReveal(): Reveal | null {
   return useContext(RevealContext);
 }
 
@@ -35,7 +45,8 @@ const REVEAL_MARGIN = 16;
  * - KeyboardAvoidingView shrinks the screen above the keyboard (Expo's keyboard guide for SDK 58:
  *   `padding` on both platforms, the header height as the offset).
  * - When a field of a FormCard gets focus, the screen scrolls until the whole form, including its
- *   submit button, is visible above the keyboard. Tests can tap the button without scrolling.
+ *   submit button, is above the keyboard. The form is measured on screen when the keyboard is up,
+ *   so the result does not depend on earlier layout (a message that appeared above the form).
  */
 export function Screen({
   testID,
@@ -45,51 +56,45 @@ export function Screen({
 }: ScreenProps): ReactNode {
   const headerHeight = useHeaderHeight();
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const viewportHeight = useRef(0);
   const scrollY = useRef(0);
-  const target = useRef<number | null>(null);
+  const target = useRef<RefObject<ViewInstance | null> | null>(null);
 
-  const apply = useCallback(() => {
-    if (target.current === null || viewportHeight.current === 0) {
-      return;
-    }
-    const y = target.current + REVEAL_MARGIN - viewportHeight.current;
-    if (y > scrollY.current) {
-      scrollRef.current?.scrollTo({ y, animated: true });
-    }
+  const revealAbove = useCallback((keyboardTop: number) => {
+    target.current?.current?.measureInWindow((_x, y, _width, height) => {
+      const overlap = y + height + REVEAL_MARGIN - keyboardTop;
+      if (overlap > 0) {
+        scrollRef.current?.scrollTo({ y: scrollY.current + overlap, animated: true });
+      }
+    });
   }, []);
 
-  const reveal = useCallback(
-    (bottom: number) => {
-      target.current = bottom;
-      apply();
+  const reveal = useCallback<Reveal>(
+    (form) => {
+      target.current = form;
+      // The keyboard may already be up (focus moved from another field): no show event follows.
+      const keyboard = Keyboard.isVisible() ? Keyboard.metrics() : undefined;
+      if (keyboard) {
+        revealAbove(keyboard.screenY);
+      }
     },
-    [apply],
-  );
-
-  // The viewport shrinks after the keyboard is shown, so the reveal is applied again on layout.
-  const onLayout = useCallback(
-    (event: LayoutChangeEvent) => {
-      viewportHeight.current = event.nativeEvent.layout.height;
-      apply();
-    },
-    [apply],
+    [revealAbove],
   );
 
   const onScroll = useCallback((event: NativeSyntheticEvent<NativeScrollEvent>) => {
     scrollY.current = event.nativeEvent.contentOffset.y;
   }, []);
 
+  // The target is not cleared when the keyboard hides: a late hide event (from a submit that
+  // closed the keyboard) can arrive after the next field already took focus.
+  // Keeping it is harmless, the screen only scrolls when the form is under the keyboard.
   useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', apply);
-    const hidden = Keyboard.addListener('keyboardDidHide', () => {
-      target.current = null;
+    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
+      revealAbove(event.endCoordinates.screenY);
     });
     return () => {
       shown.remove();
-      hidden.remove();
     };
-  }, [apply]);
+  }, [revealAbove]);
 
   return (
     <KeyboardAvoidingView
@@ -103,7 +108,6 @@ export function Screen({
         style={styles.flex}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
-        onLayout={onLayout}
         onScroll={onScroll}
         scrollEventThrottle={16}
         refreshControl={

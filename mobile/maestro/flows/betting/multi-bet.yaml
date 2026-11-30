@@ -1,0 +1,67 @@
+# Two events make a multi; another price of the same event replaces the earlier pick.
+appId: io.github.mihayru.betlab
+name: Place a multi bet
+onFlowComplete:
+  - runScript: ../../scripts/void-events.js
+tags:
+  - betting
+---
+- runScript: ../../scripts/api.js
+- runScript:
+    file: ../../scripts/create-player.js
+    env:
+      REAL_BALANCE: '50'
+- runScript:
+    file: ../../scripts/create-event.js
+    env:
+      NAME: first
+      HOME: '2.0'
+      DRAW: '3.0'
+- runScript:
+    file: ../../scripts/create-event.js
+    env:
+      NAME: second
+      AWAY: '1.5'
+- runFlow: ../../subflows/log-in.yaml
+- scrollUntilVisible:
+    # Centered: an element half under the tab bar counts as visible, and its tap would hit a tab.
+    centerElement: true
+    element:
+      id: odds-button-${output.second.id}-AWAY
+- tapOn:
+    id: odds-button-${output.first.id}-HOME
+- tapOn:
+    id: odds-button-${output.second.id}-AWAY
+- tapOn:
+    id: odds-button-${output.first.id}-DRAW
+- assertVisible:
+    id: bet-slip-count
+    text: '2'
+- tapOn:
+    id: bet-slip-toggle
+- assertVisible:
+    id: bet-slip-selection-outcome-${output.first.id}
+    text: DRAW
+- assertVisible:
+    id: bet-slip-bet-type
+    text: Multi \(2\)
+- assertVisible:
+    id: bet-slip-total-odds
+    text: '4.50'
+- tapOn:
+    id: bet-slip-stake-input
+- inputText: '10'
+- assertVisible:
+    id: bet-slip-potential-payout
+    text: €45.00
+- tapOn:
+    id: bet-slip-place-button
+    enabled: true
+- assertVisible:
+    id: bet-slip-success
+    text: 'Multi placed: €10.00 @ 4.50'
+- tapOn:
+    id: bet-slip-close
+- assertVisible:
+    id: header-real-balance
+    text: €40.00

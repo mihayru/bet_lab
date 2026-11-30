@@ -7,4 +7,12 @@ module.exports = defineConfig([
   {
     ignores: ['dist/*', 'ios/*', 'android/*', '.expo/*'],
   },
+  {
+    // Maestro runs these scripts in its own JavaScript runtime with these globals.
+    // Env variables a script reads are declared in a /* global */ comment at its top.
+    files: ['maestro/scripts/**/*.js'],
+    languageOptions: {
+      globals: { http: 'readonly', json: 'readonly', output: 'writable', maestro: 'readonly' },
+    },
+  },
 ]);

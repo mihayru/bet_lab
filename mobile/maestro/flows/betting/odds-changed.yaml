@@ -1,0 +1,52 @@
+# Owner's rule: after ODDS_CHANGED the slip takes the current odds and the bet can be sent again.
+appId: io.github.mihayru.betlab
+name: Odds change between picking and placing
+onFlowComplete:
+  - runScript: ../../scripts/void-events.js
+tags:
+  - betting
+---
+- runScript: ../../scripts/api.js
+- runScript:
+    file: ../../scripts/create-player.js
+    env:
+      REAL_BALANCE: '50'
+- runScript:
+    file: ../../scripts/create-event.js
+    env:
+      HOME: '2.0'
+- runFlow: ../../subflows/log-in.yaml
+- scrollUntilVisible:
+    # Centered: an element half under the tab bar counts as visible, and its tap would hit a tab.
+    centerElement: true
+    element:
+      id: odds-button-${output.event.id}-HOME
+- tapOn:
+    id: odds-button-${output.event.id}-HOME
+- tapOn:
+    id: bet-slip-toggle
+- tapOn:
+    id: bet-slip-stake-input
+- inputText: '5'
+- runScript:
+    file: ../../scripts/set-odds.js
+    env:
+      ODDS: '2.6'
+- tapOn:
+    id: bet-slip-place-button
+    enabled: true
+- assertVisible:
+    id: bet-slip-error-code
+    text: ODDS_CHANGED
+- assertVisible:
+    id: bet-slip-selection-odds-${output.event.id}
+    text: '2.60'
+- assertVisible:
+    id: bet-slip-potential-payout
+    text: €13.00
+- tapOn:
+    id: bet-slip-place-button
+    enabled: true
+- assertVisible:
+    id: bet-slip-success
+    text: 'Single placed: €5.00 @ 2.60'

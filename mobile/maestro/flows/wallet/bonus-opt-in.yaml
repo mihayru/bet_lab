@@ -1,0 +1,55 @@
+# Opting in credits the bonus balance; withdrawal is then blocked until the wager is met.
+appId: io.github.mihayru.betlab
+name: Opt in to the welcome bonus
+tags:
+  - wallet
+  - bonus
+---
+- runScript: ../../scripts/api.js
+- runScript:
+    file: ../../scripts/create-player.js
+    env:
+      REAL_BALANCE: '10'
+      BONUS: AVAILABLE
+- runFlow: ../../subflows/log-in.yaml
+- tapOn:
+    id: nav-wallet
+- scrollUntilVisible:
+    # Centered: an element half under the tab bar counts as visible, and its tap would hit a tab.
+    centerElement: true
+    element:
+      id: bonus-opt-in-button-${output.player.bonusId}
+- tapOn:
+    id: bonus-opt-in-button-${output.player.bonusId}
+- assertVisible:
+    id: wallet-success
+    text: Bonus activated
+- assertVisible:
+    id: bonus-status-${output.player.bonusId}
+    text: ACTIVE
+- assertVisible:
+    id: bonus-wager-progress-${output.player.bonusId}
+    text: €0.00 / €100.00
+- assertVisible:
+    id: header-bonus-balance
+    text: \+€20.00 bonus
+- scrollUntilVisible:
+    # Centered: an element half under the tab bar counts as visible, and its tap would hit a tab.
+    centerElement: true
+    element:
+      id: withdraw-amount-input
+    direction: UP
+- tapOn:
+    id: withdraw-amount-input
+- inputText: '5'
+# The form scrolls above the keyboard; wait for it before tapping Withdraw.
+- waitForAnimationToEnd
+- tapOn:
+    id: withdraw-submit-button
+    enabled: true
+- assertVisible:
+    id: wallet-error-code
+    text: WITHDRAWAL_BLOCKED_BY_WAGER
+- assertVisible:
+    id: wallet-real-balance
+    text: €10.00

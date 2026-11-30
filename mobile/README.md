@@ -1,7 +1,7 @@
 # BetLab Mobile
 
 A small iOS and Android client for the same BetLab API that the website uses.
-It exists to be tested: the next step is E2E flows in [Maestro](https://maestro.dev), so one backend is checked both through the website (Playwright) and through a native app (Maestro).
+It exists to be tested: E2E flows in [Maestro](https://maestro.dev) (see [E2E flows](#e2e-flows-maestro)) check the same backend through a native app that Playwright checks through the website.
 The app is a test target, not a product: simple, predictable and easy to automate.
 
 > **BetLab Mobile vs the `mobile` Playwright project.**
@@ -258,6 +258,44 @@ Picks are keyed by **event** id, not selection id: the slip holds one pick per e
 | `bonus-opt-in-button-<id>`           | Opt in                                     |
 | `bonus-opt-out-button-<id>`          | Opt out                                    |
 
+## E2E flows (Maestro)
+
+[`maestro/`](maestro) holds the end-to-end flows. Each flow prepares its own data through the test API (a player with a given balance and bonus, its own event with given odds), so flows do not depend on seeds or on each other.
+
+| Flow                                     | Tags               | Checks                                                                                          |
+| ---------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------- |
+| `flows/auth/sign-up.yaml`                | `auth`, `smoke`    | sign-up opens the wallet: €0.00 and an available welcome bonus                                  |
+| `flows/auth/log-in-and-out.yaml`         | `auth`, `smoke`    | wrong password → `INVALID_CREDENTIALS`; login shows the balance; logout survives a restart      |
+| `flows/betting/single-bet.yaml`          | `betting`, `smoke` | pick, slip maths, placement, balance in the header, the bet in My bets                          |
+| `flows/betting/multi-bet.yaml`           | `betting`          | two events make a multi, another price of the same event replaces the pick, total odds, payout  |
+| `flows/betting/odds-changed.yaml`        | `betting`          | odds moved through the test API → `ODDS_CHANGED`, the slip takes the new odds, second try works |
+| `flows/history/cash-out.yaml`            | `history`, `smoke` | a bet placed through the API is cashed out for 90% of the stake, status and balance change      |
+| `flows/wallet/deposit-and-withdraw.yaml` | `wallet`, `smoke`  | deposit and withdrawal update the wallet and the header                                         |
+| `flows/wallet/bonus-opt-in.yaml`         | `wallet`, `bonus`  | opt-in credits the bonus; withdrawal is then `WITHDRAWAL_BLOCKED_BY_WAGER`                      |
+
+Run them (backend on `:3000` in test mode, the app installed on a booted simulator; a release build is the most stable target):
+
+```bash
+maestro test maestro                                   # every flow
+maestro test --include-tags smoke maestro              # smoke only
+maestro test maestro/flows/betting/odds-changed.yaml   # one flow
+maestro --device <UDID> test maestro                   # a specific simulator
+```
+
+On failure Maestro saves a screenshot and the view hierarchy to `~/.maestro/tests/<date>/`.
+
+How the flows are built:
+
+- `scripts/api.js` is the only place that calls the test API; the other scripts (`create-player.js`, `create-event.js`, `place-bet.js`, `set-odds.js`) use it through `output.api` and put their results into `output` (`output.player.email`, `output.event.id`, …). The scripts run on the host, so the API is `http://localhost:3000` (override with `-e API_URL=…`).
+- `subflows/log-in.yaml` starts the app with `clearState: true` and logs in as `output.player`.
+- Events created by a flow start in a minute, so they are at the top of the Events list, and `onFlowComplete` settles them as `VOID` (`scripts/void-events.js`), so they do not pile up.
+- Elements are found by `testID` only, never by text: `odds-button-${output.event.id}-HOME`, `bet-row-status-${output.bet.id}`.
+
+Lessons from making them stable (kept as comments in the flows):
+
+- Wait for the screen to settle (`waitForAnimationToEnd`) after anything that moves it: navigation after login, the keyboard closing after a submit, the form scrolling above the keyboard. Maestro reads coordinates from the hierarchy; a tap aimed at a moving screen can hit a keyboard key or a tab.
+- `scrollUntilVisible` with `centerElement: true`: an element half hidden behind the tab bar counts as visible, and its tap lands on a tab.
+
 ## Checks
 
 ```bash
@@ -268,7 +306,7 @@ npm run bundle:ios     # JS bundle for iOS, the same as a release build embeds
 npm run bundle:android
 ```
 
-The [`Mobile`](../.github/workflows/mobile.yml) workflow runs the same commands when `mobile/` changes. Formatting is checked by the root `npm run format:check` (root Prettier config). Screens have no unit tests: Maestro flows will cover them.
+The [`Mobile`](../.github/workflows/mobile.yml) workflow runs the same commands when `mobile/` changes. Formatting is checked by the root `npm run format:check` (root Prettier config). Screens have no unit tests: the Maestro flows below cover them.
 
 ## Structure
 
@@ -277,6 +315,7 @@ mobile/
 ├── app.json                 # name, bundle id / package, scheme betlab, ATS, plugins
 ├── plugins/                 # local config plugin: cleartext HTTP on Android
 ├── docs/                    # screenshots
+├── maestro/                 # E2E flows: config.yaml, flows/, subflows/, scripts/ (test API calls)
 └── src/
     ├── app/                 # Expo Router: (tabs)/index, history, wallet; login, register, slip (modal)
     ├── api/                 # fetch client (envelope, errors, NETWORK_ERROR) and DTO types
@@ -289,7 +328,7 @@ mobile/
 ## Known limitations
 
 - **Android was not run.** There was no Android SDK or emulator on the build machine. The Android JS bundle is built (locally and in CI) and `expo prebuild` output was checked for the cleartext flag, but no screen was opened on Android.
-- **Accessibility tree checked only on iOS, without Maestro.** On the iOS simulator every text and button is a separate accessibility element (nothing is merged), but `testID`s were not read through Maestro itself.
+- **Maestro flows run on iOS only so far.** On the iOS simulator Maestro sees every `testID`, including containers like `event-card-<id>`. On Android they have not been run.
 - **Keyboard handling on Android** follows Expo's keyboard guide for SDK 58 but was not tried on a device.
 - The app icon and splash image are the Expo template defaults.
 - No dark/light switch, animations, localisation or push notifications: not needed for a test target.

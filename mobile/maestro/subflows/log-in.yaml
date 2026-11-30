@@ -1,0 +1,24 @@
+# Opens the app logged out and logs in as output.player (create it with scripts/create-player.js first).
+appId: io.github.mihayru.betlab
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: login-link
+- tapOn:
+    id: auth-email-input
+- inputText: ${output.player.email}
+- tapOn:
+    id: auth-password-input
+- inputText: ${output.player.password}
+- tapOn:
+    id: auth-submit-button
+# After login the app returns to the Events tab; wait for that navigation to finish,
+# otherwise the next tap can land while the screen is still changing.
+- extendedWaitUntil:
+    visible:
+      id: events-list
+    timeout: 10000
+- assertVisible:
+    id: logout-button
+- waitForAnimationToEnd
