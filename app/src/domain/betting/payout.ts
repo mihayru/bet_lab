@@ -25,12 +25,13 @@ export function calculatePotentialPayout(stakeCents: number, totalOdds: number):
 }
 
 /**
- * Settles a fully resulted bet:
- * - any lost leg → LOST, payout 0;
+ * Settles a bet as far as its leg results allow:
+ * - any lost leg → LOST, payout 0, even while other legs are still pending;
+ * - any pending leg (and none lost) → null, the bet stays open;
  * - every leg void → VOID, stake refunded;
  * - otherwise WON, void legs count as odds 1.0.
  */
-export function settleLegs(legs: LegOutcome[], stakeCents: number): Settlement {
+export function settleLegs(legs: LegOutcome[], stakeCents: number): Settlement | null {
   const isMulti = legs.length > 1;
   const voidCountsAsLost = isMulti && isBugEnabled(Bug.MultiVoidLegLost);
 
@@ -41,6 +42,9 @@ export function settleLegs(legs: LegOutcome[], stakeCents: number): Settlement {
   );
   if (lost) {
     return { status: BetStatus.Lost, payoutCents: 0 };
+  }
+  if (legs.some((leg) => leg.result === SelectionResult.Pending)) {
+    return null;
   }
 
   const wonOdds = legs.filter((leg) => leg.result === SelectionResult.Won).map((leg) => leg.odds);

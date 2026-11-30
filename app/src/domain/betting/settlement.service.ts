@@ -28,7 +28,8 @@ function selectionResult(outcome: string, eventResult: EventResult): SelectionRe
 }
 
 /**
- * Results an event and settles every open bet whose legs are now all resulted.
+ * Results an event and settles every open bet that can now be settled:
+ * all legs resulted, or at least one leg lost.
  * Exposed only through the test API: there is no real feed provider.
  */
 export async function settleEvent(
@@ -71,12 +72,13 @@ export async function settleEvent(
 
     const settled: number[] = [];
     for (const bet of bets) {
-      if (bet.legs.some((leg) => leg.result === SelectionResult.Pending)) {
+      const settlement = settleLegs(bet.legs, bet.stake);
+      if (!settlement) {
         continue;
       }
       await expireBonusIfNeeded(tx, bet.userId);
 
-      const { status, payoutCents } = settleLegs(bet.legs, bet.stake);
+      const { status, payoutCents } = settlement;
       await tx.bet.update({
         where: { id: bet.id },
         data: { status, payout: payoutCents, settledAt: new Date() },
