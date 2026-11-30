@@ -2,14 +2,19 @@ import { z } from 'zod';
 import { prisma, transaction } from '@/lib/db';
 import { DomainError, ErrorCode } from '@/lib/errors';
 import { amountSchema, fromCents, toCents } from '@/lib/money';
-import { expireBonusIfNeeded, findActiveBonus } from '@/domain/bonus/bonus.service';
+import {
+  creditBonusPart,
+  expireBonusIfNeeded,
+  findActiveBonus,
+} from '@/domain/bonus/bonus.service';
 import { EventStatus } from '@/domain/events/types';
 import { splitStake } from '@/domain/wallet/funds';
-import { BET_INCLUDE, toBetDto, type BetDto } from './bet.mapper';
+import { BET_INCLUDE, currentCashoutCents, toBetDto, type BetDto } from './bet.mapper';
+import { splitCashout } from './cashout';
 import { checkStakeLimits, STAKE_LIMITS } from './limits';
 import { calculatePotentialPayout, calculateTotalOdds } from './payout';
 import { hasSelectionsFromSameEvent, MULTI_SELECTIONS } from './selections';
-import { BetType } from './types';
+import { BetStatus, BetType } from './types';
 
 export const placeBetSchema = z
   .object({
@@ -138,4 +143,51 @@ export async function getBet(userId: string, betId: number): Promise<BetDto> {
     throw new DomainError(ErrorCode.NotFound, `Bet ${betId} not found`);
   }
   return toBetDto(bet);
+}
+
+/**
+ * Closes an open bet early at its current cash-out value.
+ * The money goes back proportionally to the stake's source; cash-out does not count towards the wager.
+ */
+export async function cashOut(userId: string, betId: number): Promise<BetDto> {
+  return transaction(async (tx) => {
+    const bet = await tx.bet.findFirst({ where: { id: betId, userId }, include: BET_INCLUDE });
+    if (!bet) {
+      throw new DomainError(ErrorCode.NotFound, `Bet ${betId} not found`);
+    }
+    if (bet.status !== BetStatus.Open) {
+      throw new DomainError(
+        ErrorCode.BetNotOpen,
+        `Bet ${betId} is ${bet.status}, cannot cash out`,
+        {
+          status: bet.status,
+        },
+      );
+    }
+
+    await expireBonusIfNeeded(tx, userId);
+    const amountCents = currentCashoutCents(bet);
+
+    // The status guard makes a concurrent second cash-out a no-op instead of a double payout.
+    const { count } = await tx.bet.updateMany({
+      where: { id: bet.id, status: BetStatus.Open },
+      data: { status: BetStatus.CashedOut, payout: amountCents, settledAt: new Date() },
+    });
+    if (count === 0) {
+      throw new DomainError(ErrorCode.BetNotOpen, `Bet ${betId} is no longer open`);
+    }
+
+    const { toReal, toBonus } = splitCashout(amountCents, {
+      fromReal: bet.stakeReal,
+      fromBonus: bet.stakeBonus,
+    });
+    if (toReal > 0) {
+      await tx.user.update({ where: { id: userId }, data: { realBalance: { increment: toReal } } });
+    }
+    await creditBonusPart(tx, userId, bet.bonusId, toBonus);
+
+    return toBetDto(
+      await tx.bet.findUniqueOrThrow({ where: { id: bet.id }, include: BET_INCLUDE }),
+    );
+  });
 }
