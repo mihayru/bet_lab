@@ -8,11 +8,12 @@ import { splitStake } from '@/domain/wallet/funds';
 import { BET_INCLUDE, toBetDto, type BetDto } from './bet.mapper';
 import { checkStakeLimits, STAKE_LIMITS } from './limits';
 import { calculatePotentialPayout, calculateTotalOdds } from './payout';
+import { hasSelectionsFromSameEvent, MULTI_SELECTIONS } from './selections';
 import { BetType } from './types';
 
 export const placeBetSchema = z
   .object({
-    type: z.enum([BetType.Single]).default(BetType.Single),
+    type: z.enum([BetType.Single, BetType.Multi]).default(BetType.Single),
     stake: amountSchema,
     selections: z
       .array(
@@ -27,7 +28,17 @@ export const placeBetSchema = z
   .refine((bet) => bet.type !== BetType.Single || bet.selections.length === 1, {
     message: 'A single bet must have exactly one selection',
     path: ['selections'],
-  });
+  })
+  .refine(
+    (bet) =>
+      bet.type !== BetType.Multi ||
+      (bet.selections.length >= MULTI_SELECTIONS.min &&
+        bet.selections.length <= MULTI_SELECTIONS.max),
+    {
+      message: `A multi bet must have ${MULTI_SELECTIONS.min} to ${MULTI_SELECTIONS.max} selections`,
+      path: ['selections'],
+    },
+  );
 
 export type PlaceBetInput = z.infer<typeof placeBetSchema>;
 
@@ -49,11 +60,25 @@ export async function placeBet(userId: string, input: PlaceBetInput): Promise<Be
       include: { event: true },
     });
 
-    for (const requested of input.selections) {
-      const selection = selections.find((s) => s.id === requested.selectionId);
+    const byId = new Map(selections.map((selection) => [selection.id, selection]));
+    const picked = input.selections.map((requested) => {
+      const selection = byId.get(requested.selectionId);
       if (!selection) {
         throw new DomainError(ErrorCode.NotFound, `Selection ${requested.selectionId} not found`);
       }
+      return { requested, selection };
+    });
+
+    const eventIds = picked.map(({ selection }) => selection.eventId);
+    if (hasSelectionsFromSameEvent(eventIds)) {
+      throw new DomainError(
+        ErrorCode.SelectionsFromSameEvent,
+        'A bet can contain only one selection per event',
+        { eventIds },
+      );
+    }
+
+    for (const { requested, selection } of picked) {
       if (selection.event.status !== EventStatus.Open) {
         throw new DomainError(
           ErrorCode.EventNotOpen,
