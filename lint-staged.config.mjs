@@ -10,5 +10,10 @@ export default {
     `npm run lint:fix -w autotests -- ${quote(files)}`,
     `prettier --write ${quote(files)}`,
   ],
+  // mobile/ is not a workspace: its ESLint runs from its own node_modules.
+  'mobile/**/*.{ts,tsx,js}': (files) => [
+    `npm run lint:fix --prefix mobile -- ${quote(files)}`,
+    `prettier --write ${quote(files)}`,
+  ],
   '*.{json,md,yml,yaml,css,mjs}': (files) => `prettier --write ${quote(files)}`,
 };
