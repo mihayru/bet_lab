@@ -1,0 +1,67 @@
+# A single bet on the player's own event: slip maths, placement, balance and My bets.
+appId: io.github.mihayru.betlab
+name: Place a single bet
+onFlowComplete:
+  - runScript: ../../scripts/void-events.js
+tags:
+  - betting
+  - smoke
+---
+- runScript: ../../scripts/api.js
+- runScript:
+    file: ../../scripts/create-player.js
+    env:
+      REAL_BALANCE: '50'
+- runScript:
+    file: ../../scripts/create-event.js
+    env:
+      HOME: '2.5'
+- runFlow: ../../subflows/log-in.yaml
+- scrollUntilVisible:
+    # Centered: an element half under the tab bar counts as visible, and its tap would hit a tab.
+    centerElement: true
+    element:
+      id: odds-button-${output.event.id}-HOME
+- tapOn:
+    id: odds-button-${output.event.id}-HOME
+- assertVisible:
+    id: odds-button-${output.event.id}-HOME
+    selected: true
+- assertVisible:
+    id: bet-slip-count
+    text: '1'
+- tapOn:
+    id: bet-slip-toggle
+- assertVisible:
+    id: bet-slip-bet-type
+    text: Single
+- assertVisible:
+    id: bet-slip-total-odds
+    text: '2.50'
+- tapOn:
+    id: bet-slip-stake-input
+- inputText: '4'
+- assertVisible:
+    id: bet-slip-potential-payout
+    text: €10.00
+- tapOn:
+    id: bet-slip-place-button
+    enabled: true
+- assertVisible:
+    id: bet-slip-success
+    text: 'Single placed: €4.00 @ 2.50'
+- assertVisible:
+    id: bet-slip-empty
+- tapOn:
+    id: bet-slip-close
+- assertVisible:
+    id: header-real-balance
+    text: €46.00
+- tapOn:
+    id: nav-history
+- assertVisible:
+    id: bet-row-status-.*
+    text: OPEN
+- assertVisible:
+    id: bet-row-stake-.*
+    text: €4.00

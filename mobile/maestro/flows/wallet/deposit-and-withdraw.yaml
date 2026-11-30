@@ -1,0 +1,49 @@
+# Deposit and withdrawal update the wallet and the header.
+appId: io.github.mihayru.betlab
+name: Deposit and withdraw
+tags:
+  - wallet
+  - smoke
+---
+- runScript: ../../scripts/api.js
+- runScript:
+    file: ../../scripts/create-player.js
+    env:
+      REAL_BALANCE: '0'
+- runFlow: ../../subflows/log-in.yaml
+- tapOn:
+    id: nav-wallet
+- tapOn:
+    id: deposit-amount-input
+- inputText: '50'
+- tapOn:
+    id: deposit-submit-button
+    enabled: true
+- assertVisible:
+    id: wallet-success
+    text: Deposit successful
+- assertVisible:
+    id: wallet-real-balance
+    text: €50.00
+- assertVisible:
+    id: header-real-balance
+    text: €50.00
+# The keyboard closes after a submit; wait until the screen stops moving before the next tap.
+- waitForAnimationToEnd
+- tapOn:
+    id: withdraw-amount-input
+- inputText: '20'
+# The form scrolls above the keyboard; wait for it before tapping Withdraw.
+- waitForAnimationToEnd
+- tapOn:
+    id: withdraw-submit-button
+    enabled: true
+- assertVisible:
+    id: wallet-success
+    text: Withdrawal successful
+- assertVisible:
+    id: wallet-real-balance
+    text: €30.00
+- assertVisible:
+    id: header-real-balance
+    text: €30.00
