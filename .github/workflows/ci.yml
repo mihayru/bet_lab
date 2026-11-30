@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # On main every run publishes the report, so runs are queued, not cancelled.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  static:
+    name: Type-check, lint, format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run lint
+
+      - run: npm run format:check
+
+  api-tests:
+    name: API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      report: ${{ steps.allure.outcome }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      # Playwright webServer creates the test DB, builds the app and starts it in test mode.
+      - run: npm run test:api
+
+      - name: Generate Allure report
+        id: allure
+        if: ${{ !cancelled() }}
+        run: npm run report:allure -w autotests
+
+      - name: Upload Allure report
+        if: ${{ !cancelled() && steps.allure.outcome == 'success' && github.ref != 'refs/heads/main' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: allure-report
+          path: autotests/allure-report
+          retention-days: 14
+
+      - name: Upload Allure report for GitHub Pages
+        if: ${{ !cancelled() && steps.allure.outcome == 'success' && github.ref == 'refs/heads/main' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: autotests/allure-report
+
+      - name: Upload Playwright report and traces
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: |
+            autotests/playwright-report
+            autotests/test-results
+          retention-days: 14
+
+  publish-report:
+    name: Publish Allure report
+    needs: api-tests
+    # Publish from main even when tests fail: a red report is exactly what should be visible.
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.api-tests.outputs.report == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
