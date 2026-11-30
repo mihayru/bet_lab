@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint --fix",
     "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
     "postinstall": "prisma generate",
     "db:setup": "prisma db push --skip-generate && prisma db seed",
     "db:setup:test": "cross-env DATABASE_URL=file:./test.db?connection_limit=1 npm run db:setup",
@@ -40,6 +41,7 @@
     "eslint-config-prettier": "^10.1.8",
     "prisma": "~6.19.3",
     "tsx": "^4.20.0",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "vitest": "^3.2.7"
   }
 }

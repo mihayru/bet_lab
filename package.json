@@ -19,7 +19,8 @@
     "app:dev": "npm run dev:test -w app",
     "app:serve": "npm run serve:test -w app",
     "test:api": "npm run test:api -w autotests",
-    "test:ui": "npm run test:ui -w autotests"
+    "test:ui": "npm run test:ui -w autotests",
+    "test:unit": "npm run test:unit -w app"
   },
   "devDependencies": {
     "husky": "^9.1.7",
