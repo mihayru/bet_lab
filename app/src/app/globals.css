@@ -175,6 +175,12 @@ h2 {
   background: transparent;
 }
 
+.btn-small {
+  margin-top: 4px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+}
+
 .btn-icon {
   padding: 2px 10px;
   font-size: 1.2rem;
