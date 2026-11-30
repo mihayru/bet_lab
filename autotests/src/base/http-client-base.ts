@@ -4,12 +4,24 @@ import { logger } from '@utils/logger';
 import { ApiResponse } from './api-response';
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
+type QueryValue = string | number | boolean;
 
 export interface RequestOptions {
   /** JWT of the acting player; sent as `Authorization: Bearer`. */
   token?: string;
   data?: unknown;
-  params?: Record<string, string | number | boolean>;
+  /** Query string; undefined values are left out. */
+  params?: Record<string, QueryValue | undefined>;
+}
+
+function definedOnly(params: Record<string, QueryValue | undefined>): Record<string, QueryValue> {
+  const query: Record<string, QueryValue> = {};
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== undefined) {
+      query[name] = value;
+    }
+  }
+  return query;
 }
 
 /**
@@ -53,7 +65,7 @@ export abstract class HttpClientBase {
     const response = await this._request.fetch(url, {
       method,
       data,
-      params,
+      params: params && definedOnly(params),
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
     logger.debug(`${endpoint} → ${response.status()}`);

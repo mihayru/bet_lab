@@ -13,6 +13,8 @@ export const AuthResponseSchema = z.strictObject({
   token: z.jwt(),
 });
 
+export const LogoutResponseSchema = z.strictObject({ loggedOut: z.literal(true) });
+
 export const CredentialsRequestSchema = z.object({
   email: z.string(),
   password: z.string(),
@@ -20,4 +22,5 @@ export const CredentialsRequestSchema = z.object({
 
 export type User = z.infer<typeof UserSchema>;
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+export type LogoutResponse = z.infer<typeof LogoutResponseSchema>;
 export type CredentialsRequest = z.input<typeof CredentialsRequestSchema>;
