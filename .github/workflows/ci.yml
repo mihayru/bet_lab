@@ -38,6 +38,23 @@ jobs:
 
       - run: npm run format:check
 
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      # Pure domain functions only: no app server and no database needed.
+      - run: npm run test:unit
+
   api-tests:
     name: API tests
     runs-on: ubuntu-latest

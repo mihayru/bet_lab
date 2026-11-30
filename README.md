@@ -96,10 +96,10 @@ API tests so far:
 
 ## CI
 
-| Workflow                                   | Runs on                       | What it does                                                                                                                                                          |
-| ------------------------------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`ci.yml`](.github/workflows/ci.yml)       | push to `main`, PRs, manually | type-check, lint, format check, API tests; the Allure report from `main` is published to [GitHub Pages](https://mihayru.github.io/bet_lab/), on PRs it is an artifact |
-| [`buggy.yml`](.github/workflows/buggy.yml) | manually only                 | the same API tests against the app with `BUGGY=true` (or a list of bugs); the tests from the table below are expected to fail                                         |
+| Workflow                                   | Runs on                       | What it does                                                                                                                                                                                                   |
+| ------------------------------------------ | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`ci.yml`](.github/workflows/ci.yml)       | push to `main`, PRs, manually | type-check, lint, format check, unit tests, API tests, UI tests (desktop + mobile); the Allure report from `main` is published to [GitHub Pages](https://mihayru.github.io/bet_lab/), on PRs it is an artifact |
+| [`buggy.yml`](.github/workflows/buggy.yml) | manually only                 | the same API tests against the app with `BUGGY=true` (or a list of bugs); the tests from the table below are expected to fail                                                                                  |
 
 When tests fail, `playwright-report` and `test-results` with traces are attached to the run.
 Allure report locally: `npm run report:allure -w autotests`, to open it: `cd autotests && npx allure open allure-report`.
@@ -127,8 +127,8 @@ You can enable only some bugs: `BUGGY=MIN_STAKE_REJECTED,HISTORY_PAGINATION_SKIP
 - [x] First API tests: auth and wallet
 - [ ] API: bets, settlement, bonuses, history, cash-out
 - [x] Multi bets and cash-out in the app
-- [ ] Unit tests for domain logic (Vitest)
-- [ ] Page objects and UI E2E (desktop + mobile)
+- [x] Unit tests for domain logic (Vitest)
+- [x] Page objects and UI E2E (desktop + mobile)
 - [x] GitHub Actions: type-check, lint, format check, API tests, Allure → GitHub Pages, manual `buggy` workflow
-- [ ] CI: unit tests and UI matrix (desktop + mobile), once the tests exist
+- [x] CI: unit tests and UI matrix (desktop + mobile)
 - [ ] `docs/`: strategy, onboarding, ai-usage
