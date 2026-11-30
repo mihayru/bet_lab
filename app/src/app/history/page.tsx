@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { BetDto } from '@/domain/betting/bet.mapper';
 import type { HistoryPage } from '@/domain/history/history.service';
 import { apiFetch, errorMessage, formatMoney } from '@/client/api';
 import { LoginRequired } from '@/components/LoginRequired';
@@ -9,11 +10,14 @@ import { useSession } from '@/components/SessionProvider';
 const STATUS_FILTERS = ['', 'OPEN', 'WON', 'LOST', 'VOID', 'CASHED_OUT'] as const;
 
 export default function HistoryPage() {
-  const { user, loading } = useSession();
+  const { user, loading, refresh } = useSession();
   const [status, setStatus] = useState<string>('');
   const [page, setPage] = useState(1);
   const [history, setHistory] = useState<HistoryPage | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [cashingOutId, setCashingOutId] = useState<number | null>(null);
+  const [cashoutError, setCashoutError] = useState<{ betId: number; message: string } | null>(null);
 
   useEffect(() => {
     if (!user) {
@@ -29,7 +33,22 @@ export default function HistoryPage() {
         setError(null);
       })
       .catch((caught: unknown) => setError(errorMessage(caught)));
-  }, [user, status, page]);
+  }, [user, status, page, reloadKey]);
+
+  async function handleCashout(bet: BetDto) {
+    setCashingOutId(bet.id);
+    setCashoutError(null);
+    try {
+      await apiFetch<BetDto>(`/api/bets/${bet.id}/cashout`, { method: 'POST' });
+      await refresh();
+    } catch (caught) {
+      setCashoutError({ betId: bet.id, message: errorMessage(caught) });
+    } finally {
+      setCashingOutId(null);
+      // Reload either way: after an error the offer may have changed or the bet may be settled.
+      setReloadKey((value) => value + 1);
+    }
+  }
 
   if (loading) {
     return null;
@@ -102,6 +121,23 @@ export default function HistoryPage() {
                     ? `to win ${formatMoney(bet.potentialPayout)}`
                     : `paid ${formatMoney(bet.payout)}`}
                 </span>
+                {bet.cashoutAmount !== null && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-small"
+                    disabled={cashingOutId !== null}
+                    onClick={() => handleCashout(bet)}
+                    data-testid="bet-row-cashout-button"
+                    data-cashout-amount={bet.cashoutAmount}
+                  >
+                    Cash out {formatMoney(bet.cashoutAmount)}
+                  </button>
+                )}
+                {cashoutError?.betId === bet.id && (
+                  <span className="error small" role="alert" data-testid="bet-row-cashout-error">
+                    {cashoutError.message}
+                  </span>
+                )}
               </div>
               <span
                 className={`status status-${bet.status.toLowerCase()}`}
