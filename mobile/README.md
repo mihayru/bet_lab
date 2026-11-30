@@ -284,6 +284,33 @@ maestro --device <UDID> test maestro                   # a specific simulator
 
 On failure Maestro saves a screenshot and the view hierarchy to `~/.maestro/tests/<date>/`.
 
+### A recorded run
+
+The last full run on the iOS simulator (iPhone 16 Pro, iOS 18.5, release build, Maestro 2.13.0): 8 of 8 flows passed in 3 min 47 s.
+The full step-by-step report is [`docs/maestro/report.html`](docs/maestro/report.html): download it and open it in a browser (GitHub shows HTML as source).
+
+<img src="docs/maestro/odds-changed.gif" alt="Maestro runs the odds-changed flow" width="300" align="right">
+
+The clip on the right is `flows/betting/odds-changed.yaml` from that run, at real speed: the flow picks a price on its own event, enters a stake, moves the odds through the test API, taps **Place bet**, sees `ODDS_CHANGED` with the new odds already in the slip, and places the bet on the second tap.
+
+![Maestro HTML report: 8 of 8 flows passed](docs/maestro/report.png)
+
+<br clear="right">
+
+How these files were made:
+
+```bash
+# screen recording of the simulator while the flows run (stop it with Ctrl+C)
+xcrun simctl io <UDID> recordVideo --codec=h264 run.mp4
+# the flows with an HTML report
+maestro --device <UDID> test --format html-detailed --output report.html maestro
+# the GIF: 9.5 s of the recording, 8 fps, 300 px wide
+ffmpeg -ss 85.5 -t 9.5 -i run.mp4 -vf "fps=8,scale=300:-1:flags=lanczos,palettegen=max_colors=96" palette.png
+ffmpeg -ss 85.5 -t 9.5 -i run.mp4 -i palette.png -lavfi "fps=8,scale=300:-1:flags=lanczos [x]; [x][1:v] paletteuse=dither=bayer:bayer_scale=4" odds-changed.gif
+```
+
+The recording itself is not committed (about 100 MB for 4 minutes).
+
 How the flows are built:
 
 - `scripts/api.js` is the only place that calls the test API; the other scripts (`create-player.js`, `create-event.js`, `place-bet.js`, `set-odds.js`) use it through `output.api` and put their results into `output` (`output.player.email`, `output.event.id`, …). The scripts run on the host, so the API is `http://localhost:3000` (override with `-e API_URL=…`).
@@ -314,7 +341,7 @@ The [`Mobile`](../.github/workflows/mobile.yml) workflow runs the same commands 
 mobile/
 ├── app.json                 # name, bundle id / package, scheme betlab, ATS, plugins
 ├── plugins/                 # local config plugin: cleartext HTTP on Android
-├── docs/                    # screenshots
+├── docs/                    # screenshots; maestro/: HTML report, its screenshot and a GIF of a run
 ├── maestro/                 # E2E flows: config.yaml, flows/, subflows/, scripts/ (test API calls)
 └── src/
     ├── app/                 # Expo Router: (tabs)/index, history, wallet; login, register, slip (modal)
