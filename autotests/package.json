@@ -11,11 +11,13 @@
     "report": "playwright show-report",
     "lint": "eslint .",
     "lint:fix": "eslint --fix",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "report:allure": "allure generate ./allure-results --output allure-report --clean --name \"BetLab autotests\""
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
     "@types/node": "^22.18.0",
+    "allure": "^3.33.0",
     "allure-playwright": "^3.4.0",
     "dotenv": "^17.2.0",
     "eslint": "~9.39.5",
