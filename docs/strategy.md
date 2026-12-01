@@ -43,9 +43,10 @@ Why this split:
 
 ## CI and reports
 
-- [`ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main`, on pull requests and manually: type-check, lint, `prettier --check`, API tests. The Allure report from `main` is published to [GitHub Pages](https://mihayru.github.io/bet_lab/); on pull requests it is a run artifact. When tests fail, `playwright-report` and `test-results` (traces, screenshots, videos) are attached.
-- [`buggy.yml`](../.github/workflows/buggy.yml) is manual: the same API tests against the app with seeded bugs on. Failures there are expected.
-- What CI does not run yet is tracked in the README roadmap.
+- [`ci.yml`](../.github/workflows/ci.yml) runs on pushes to `main`, on pull requests and manually, as parallel jobs: type-check, lint and `prettier --check`; unit tests (Vitest); API tests; UI tests as a matrix of two Playwright projects, `desktop` and `mobile` (both always run, so a mobile-only failure does not hide the desktop result). The Allure report merges the API and UI results; from `main` it is published to [GitHub Pages](https://mihayru.github.io/bet_lab/), on pull requests it is a run artifact. When tests fail, `playwright-report` and `test-results` (traces, screenshots, videos) are attached.
+- [`buggy.yml`](../.github/workflows/buggy.yml) is manual: the same API tests against the app with seeded bugs on. Failures there are expected; the last run is written up in [`docs/buggy-run/`](buggy-run/README.md).
+- [`mobile.yml`](../.github/workflows/mobile.yml) runs when `mobile/` changes: type-check, lint, unit tests and the iOS and Android JS bundles of BetLab Mobile.
+- Not in CI: the Maestro flows. They need a simulator and run locally; the last iOS run is recorded in [`mobile/README.md`](../mobile/README.md#e2e-flows-maestro). Android is not verified yet.
 
 ## Out of scope
 
