@@ -7,7 +7,8 @@
 The app is small, but it has domain logic where a mistake costs money: real → bonus debit order, wagering, bet settlement, cash-out, limits, history pagination.
 The app has seeded bugs that are turned on with the `BUGGY=true` flag, and every bug has a test that catches it.
 
-> Status: draft. Done so far: the app (auth, wallet, bonus, events, single and multi bets, settlement, cash-out, history), the test API, the framework core and the first API tests. The plan is in the [Roadmap](#roadmap) section.
+> **45 API · 115 unit · 13 UI tests (×2: desktop + mobile) · 8 Maestro flows for the native app.**
+> With every seeded bug on, the suite goes red exactly where it should: 40 of 45 API tests pass and 5 fail, one per bug. See the [bug report](docs/buggy-run/README.md).
 
 ## Quick start
 
@@ -84,16 +85,25 @@ Available only with `TEST_MODE=true`; otherwise it responds 404.
 
 ## Tests
 
-| Level  | Where                                    | Now | Target |
-| ------ | ---------------------------------------- | --- | ------ |
-| Unit   | `app/src/domain/**/test` (Vitest)        | —   | ~15    |
-| API    | `autotests/tests/api` (Playwright + Zod) | 7   | 25–30  |
-| UI E2E | `autotests/tests/ui` (desktop + mobile)  | —   | 8–10   |
+| Level       | Where                                      | Tests                     | Runs in CI                    |
+| ----------- | ------------------------------------------ | ------------------------- | ----------------------------- |
+| Unit        | `app/src/**/test` (Vitest)                 | 115                       | `ci.yml`                      |
+| API         | `autotests/tests/api` (Playwright + Zod)   | 45                        | `ci.yml`, `buggy.yml`         |
+| UI E2E      | `autotests/tests/ui` (Playwright)          | 13 × 2 (desktop + mobile) | `ci.yml`                      |
+| Mobile unit | `mobile/src/**/*.test.ts` (Vitest)         | 13                        | `mobile.yml`                  |
+| Mobile E2E  | `mobile/maestro` (Maestro, native iOS app) | 8 flows                   | locally, on the iOS simulator |
 
-API tests so far:
+What the API tests cover:
 
 - **Auth:** sign-up with the issued token checked via `/me`; login; duplicate email, case-insensitive → 409 `EMAIL_TAKEN`; wrong password → 401 `INVALID_CREDENTIALS`.
 - **Wallet:** deposit; withdrawal; withdrawal with unmet wagering → 400 `WITHDRAWAL_BLOCKED_BY_WAGER`, balances unchanged.
+- **Bets:** singles and multis (odds product, rounding), stake limits on both boundaries, real → bonus debit order, insufficient balance, odds change → `ODDS_CHANGED`, same-event multi, settled event, access to someone else's bet.
+- **Settlement:** won / lost / void singles; a multi lost on the first losing leg, open until every leg is resulted, void leg as odds 1.0; payout split between real and bonus; double settlement rejected.
+- **Cash-out:** 90% offer that follows the current odds, money returned in proportion to the stake's source, repeated / settled / someone else's bet rejected, later settlement does not touch a cashed-out bet.
+- **Bonus:** welcome offer, opt-in / opt-out, wager completion turns bonus into real money, expiry burns the balance.
+- **History:** empty history, 20 / 21 page boundary, status filter, only the player's own bets.
+
+Strategy, onboarding and how AI was used: [`docs/strategy.md`](docs/strategy.md), [`docs/onboarding.md`](docs/onboarding.md), [`docs/ai-usage.md`](docs/ai-usage.md).
 
 ## CI
 
@@ -107,7 +117,7 @@ Allure report locally: `npm run report:allure -w autotests`, to open it: `cd aut
 
 ## BetLab Mobile
 
-[`mobile/`](mobile/README.md) is a native iOS and Android client for the same API (Expo, React Native), the target for future Maestro flows.
+[`mobile/`](mobile/README.md) is a native iOS and Android client for the same API (Expo, React Native), covered by [Maestro flows](mobile/README.md#e2e-flows-maestro) (8 of 8 pass on the iOS simulator; Android is not verified yet).
 It is a separate npm package, not a workspace; the [`mobile.yml`](.github/workflows/mobile.yml) workflow checks it when `mobile/` changes. Not to be confused with the `mobile` Playwright project, which is the website in a phone-sized browser.
 
 ```bash
@@ -142,10 +152,13 @@ Bug reports with steps, expected and actual responses, screenshots and the full 
 - [x] Base classes: HTTP client, Zod response envelope, BasePage, `@step` / `@assertion`
 - [x] Client fixtures and the player creation service
 - [x] First API tests: auth and wallet
-- [ ] API: bets, settlement, bonuses, history, cash-out
+- [x] API: bets, settlement, bonuses, history, cash-out
 - [x] Multi bets and cash-out in the app
 - [x] Unit tests for domain logic (Vitest)
 - [x] Page objects and UI E2E (desktop + mobile)
 - [x] GitHub Actions: type-check, lint, format check, API tests, Allure → GitHub Pages, manual `buggy` workflow
 - [x] CI: unit tests and UI matrix (desktop + mobile)
-- [ ] `docs/`: strategy, onboarding, ai-usage
+- [x] `docs/`: strategy, onboarding, ai-usage
+- [x] BetLab Mobile (Expo) and Maestro flows, verified on the iOS simulator
+- [x] Buggy run report: [`docs/buggy-run/`](docs/buggy-run/README.md)
+- [ ] Maestro flows on the Android emulator (not verified yet, see [mobile/README.md](mobile/README.md#known-limitations))
