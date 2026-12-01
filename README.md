@@ -122,13 +122,18 @@ Run: `npm run build -w app && npm run start:buggy -w app`, then `SKIP_WEB_SERVER
 The same in CI: the `Buggy` workflow → Run workflow.
 You can enable only some bugs: `BUGGY=MIN_STAKE_REJECTED,HISTORY_PAGINATION_SKIP`.
 
-| Bug (`app/src/lib/bugs.ts`) | What breaks                                                | Test that catches it                                                                   |
-| --------------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `WITHDRAWAL_IGNORES_WAGER`  | withdrawal goes through with unmet wagering                | `wallet.api.spec.ts` › withdrawal is blocked while the bonus wager is not completed ✅ |
-| `MIN_STAKE_REJECTED`        | a stake of exactly the minimum limit is rejected           | _planned_: betting API, min boundary                                                   |
-| `HISTORY_PAGINATION_SKIP`   | at the 21st bet, pagination loses a record                 | _planned_: history API, 20 / 21 threshold                                              |
-| `MULTI_VOID_LEG_LOST`       | a void leg in a multi is treated as lost                   | _planned_: unit `settleLegs` + settlement API                                          |
-| `CASHOUT_BONUS_TO_REAL`     | cash-out credits the bonus-funded part to the real balance | _planned_: cash-out API, mixed real + bonus stake                                      |
+| Bug (`app/src/lib/bugs.ts`) | What breaks                                                | Test that catches it                                                                      |
+| --------------------------- | ---------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `WITHDRAWAL_IGNORES_WAGER`  | withdrawal goes through with unmet wagering                | `wallet.api.spec.ts` › withdrawal is blocked while the bonus wager is not completed       |
+| `MIN_STAKE_REJECTED`        | a stake of exactly the minimum limit is rejected           | `bets.api.spec.ts` › stake of exactly the minimum 1.00 is accepted                        |
+| `HISTORY_PAGINATION_SKIP`   | at the 21st bet, pagination loses a record                 | `history.api.spec.ts` › 21 bets split into a full first page and one bet on the second    |
+| `MULTI_VOID_LEG_LOST`       | a void leg in a multi is treated as lost                   | `settlement.api.spec.ts` › a void leg in a multi counts as odds 1.0                       |
+| `CASHOUT_BONUS_TO_REAL`     | cash-out credits the bonus-funded part to the real balance | `cashout.api.spec.ts` › cash-out money goes back to real and bonus balance like the stake |
+
+**Last buggy run:** 45 API tests, 40 passed, 5 failed, one per bug.
+Bug reports with steps, expected and actual responses, screenshots and the full Playwright report: [`docs/buggy-run/`](docs/buggy-run/README.md).
+
+[![Playwright report of the buggy run: 5 failed tests](docs/buggy-run/playwright-failed.png)](docs/buggy-run/README.md)
 
 ## Roadmap
 
